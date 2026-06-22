@@ -1,0 +1,3540 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>음원 정산 대시보드</title>
+<link rel="stylesheet" as="style" crossorigin href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@latest/dist/web/static/pretendard.css" />
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4/dist/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+<style>
+  :root{
+    --bg:#0a0d12;
+    --surface:#12161d;
+    --surface-2:#181d27;
+    --surface-3:#1f2530;
+    --border:#232a36;
+    --text:#e8eaed;
+    --text-muted:#8a93a3;
+    --text-faint:#5b6472;
+    --teal:#2dd4bf;
+    --teal-dim:rgba(45,212,191,0.14);
+    --amber:#f5a623;
+    --up:#34d399;
+    --down:#f87171;
+    --radius:14px;
+    --font-kr:'Pretendard',-apple-system,sans-serif;
+    --font-mono:'JetBrains Mono',monospace;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--bg);
+    color:var(--text);
+    font-family:var(--font-kr);
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1240px;margin:0 auto;padding:32px 24px 80px;}
+
+  /* ---- header ---- */
+  header.top{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:28px;flex-wrap:wrap;}
+  header.top h1{font-size:22px;font-weight:700;margin:0 0 4px;letter-spacing:-0.01em;}
+  header.top p{margin:0;color:var(--text-muted);font-size:13.5px;}
+  .updated-tag{
+    display:inline-flex;align-items:center;gap:6px;
+    background:var(--surface-2);border:1px solid var(--border);
+    border-radius:999px;padding:6px 12px;font-size:12.5px;color:var(--text-muted);
+    font-family:var(--font-mono);white-space:nowrap;
+  }
+  .updated-tag .dot{width:6px;height:6px;border-radius:50%;background:var(--teal);box-shadow:0 0 6px var(--teal);}
+  .header-right{display:flex;align-items:center;gap:10px;}
+  .icon-btn{
+    background:var(--surface-2);border:1px solid var(--border);color:var(--text-muted);
+    width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;
+    cursor:pointer;transition:.15s;
+  }
+  .icon-btn:hover{color:var(--text);border-color:var(--teal);}
+
+  /* ---- summary cards ---- */
+  .summary-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:14px;margin-bottom:22px;}
+  .card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:18px 20px;}
+  .card .label{font-size:12.5px;color:var(--text-muted);margin-bottom:10px;}
+  .card .value{font-family:var(--font-mono);font-size:22px;font-weight:600;letter-spacing:-0.02em;}
+  .card .sub{font-size:12.5px;margin-top:6px;color:var(--text-muted);}
+  .card .sub.up{color:var(--up);}
+  .card .sub.down{color:var(--down);}
+  .card.accent{border-color:rgba(245,166,35,0.35);background:linear-gradient(180deg,rgba(245,166,35,0.06),transparent);}
+
+  /* ---- chart card ---- */
+  .panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:20px 22px;margin-bottom:18px;}
+  .panel-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:10px;}
+  .panel-head h2{font-size:15px;margin:0;font-weight:600;}
+  .panel-head .hint{font-size:12px;color:var(--text-faint);}
+  .chart-box{position:relative;height:268px;}
+  .chart-legend{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;margin-top:8px;font-size:11px;color:var(--text-faint);}
+  .legend-dots{display:flex;gap:16px;flex-wrap:wrap;}
+  .legend-dots span{display:inline-flex;align-items:center;gap:5px;}
+  .dot-sm{width:8px;height:8px;border-radius:50%;display:inline-block;}
+  .release-detail{
+    margin-top:10px;border-top:1px solid var(--border);padding-top:10px;
+    display:flex;flex-direction:column;gap:6px;font-size:12.5px;
+  }
+  .release-detail-head{display:flex;align-items:baseline;gap:10px;}
+  .release-month{font-family:var(--font-mono);color:var(--amber);flex-shrink:0;}
+  .settlement-month{color:#a78bfa;}
+  .settlement-detail{border-top:none;padding-top:0;}
+  .release-count{font-family:var(--font-mono);font-size:11px;color:var(--text-muted);flex-shrink:0;}
+  .release-names{display:flex;flex-direction:column;gap:4px;color:var(--text);}
+  .release-date{font-family:var(--font-mono);font-size:11px;color:var(--text-faint);}
+  .chart-box canvas{cursor:pointer;}
+  .chart-filter{display:flex;align-items:flex-start;gap:10px;flex-wrap:wrap;margin-bottom:10px;}
+  .mode-seg{display:inline-flex;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:3px;flex-shrink:0;}
+  .mode-seg button{border:none;background:transparent;color:var(--text-muted);font-family:var(--font-kr);font-size:12.5px;padding:6px 12px;border-radius:8px;cursor:pointer;}
+  .mode-seg button.active{background:var(--teal-dim);color:var(--teal);font-weight:600;}
+  .filter-input-wrap{position:relative;flex:1;min-width:200px;}
+  .filter-input{width:100%;background:var(--surface-2);border:1px solid var(--border);color:var(--text);border-radius:10px;padding:7px 12px;font-size:12.5px;font-family:var(--font-kr);outline:none;}
+  .filter-input:focus{border-color:var(--teal);}
+  .filter-suggest{position:absolute;top:calc(100% + 4px);left:0;right:0;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;max-height:220px;overflow-y:auto;z-index:10;box-shadow:0 8px 24px rgba(0,0,0,0.4);}
+  .filter-suggest-item{padding:8px 12px;font-size:12.5px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;gap:8px;}
+  .filter-suggest-item:hover{background:var(--surface-3);}
+  .filter-suggest-item .tag{font-size:10px;color:var(--text-faint);border:1px solid var(--border);border-radius:5px;padding:1px 5px;flex-shrink:0;}
+  .filter-chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;}
+  .chip{display:inline-flex;align-items:center;gap:6px;background:var(--surface-2);border:1px solid var(--border);border-radius:999px;padding:4px 6px 4px 10px;font-size:12px;}
+  .chip .tag{font-size:9px;color:var(--text-faint);border:1px solid var(--border);border-radius:5px;padding:1px 5px;}
+  .chip button{border:none;background:transparent;color:var(--text-faint);cursor:pointer;font-size:13px;padding:0 4px;line-height:1;}
+  .chip button:hover{color:var(--down);}
+  .filter-empty-hint{font-size:12px;color:var(--text-faint);margin-bottom:12px;}
+
+  /* ---- controls row ---- */
+  .controls{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:14px;flex-wrap:wrap;}
+  .seg{display:inline-flex;background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:3px;}
+  .seg button{
+    border:none;background:transparent;color:var(--text-muted);font-family:var(--font-kr);
+    font-size:13px;padding:7px 14px;border-radius:8px;cursor:pointer;transition:.15s;
+  }
+  .seg button.active{background:var(--teal-dim);color:var(--teal);font-weight:600;}
+  .search-input{
+    background:var(--surface-2);border:1px solid var(--border);color:var(--text);
+    border-radius:10px;padding:8px 14px;font-size:13px;font-family:var(--font-kr);
+    width:240px;outline:none;
+  }
+  .search-input:focus{border-color:var(--teal);}
+  .sort-row{display:flex;gap:6px;}
+  .sort-btn{
+    background:transparent;border:1px solid var(--border);color:var(--text-faint);
+    font-size:12px;padding:6px 11px;border-radius:8px;cursor:pointer;font-family:var(--font-kr);
+  }
+  .sort-btn.active{border-color:var(--teal);color:var(--teal);}
+  .range-picker{display:flex;align-items:center;gap:6px;}
+  .range-input{
+    background:var(--surface-2);border:1px solid var(--border);color:var(--text);
+    border-radius:8px;padding:5px 8px;font-size:12px;font-family:var(--font-mono);
+  }
+  .zero-value{text-decoration:line-through;color:var(--text-faint);}
+  tr.zero-row td{text-decoration:line-through;color:var(--text-faint);}
+  tr.zero-row .dashboard-meta-edit-btn,
+  tr.zero-row .chevron, tr.zero-row .share-bar{text-decoration:none;}
+
+  /* ---- top10 ---- */
+  .top10-list{display:flex;flex-direction:column;gap:9px;}
+  .top10-row{display:grid;grid-template-columns:28px 1fr auto;align-items:center;gap:12px;}
+  .top10-rank{font-family:var(--font-mono);font-size:13px;color:var(--text-faint);font-weight:600;}
+  .top10-rank.gold{color:var(--amber);}
+  .top10-mid{display:flex;flex-direction:column;gap:5px;min-width:0;}
+  .top10-name{font-size:13.5px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .top10-bar-track{height:6px;background:var(--surface-2);border-radius:4px;overflow:hidden;}
+  .top10-bar-fill{height:100%;background:linear-gradient(90deg,var(--teal),rgba(45,212,191,0.4));border-radius:4px;}
+  .top10-amount{font-family:var(--font-mono);font-size:13px;color:var(--text-muted);white-space:nowrap;}
+
+  /* ---- table ---- */
+  .table-scroll{overflow-x:auto;}
+  table.data-table{width:100%;border-collapse:collapse;font-size:13px;}
+  table.data-table th{
+    text-align:right;font-weight:500;color:var(--text-faint);font-size:11.5px;
+    padding:8px 10px;border-bottom:1px solid var(--border);white-space:nowrap;
+  }
+  table.data-table th:first-child,table.data-table td:first-child{text-align:left;}
+  table.data-table td{padding:10px 10px;border-bottom:1px solid rgba(35,42,54,0.6);font-family:var(--font-mono);text-align:right;white-space:nowrap;}
+  table.data-table td.name-cell{font-family:var(--font-kr);text-align:left;white-space:normal;}
+  table.data-table tr.row-main{cursor:pointer;}
+  table.data-table tr.row-main:hover{background:rgba(255,255,255,0.02);}
+  .chevron{display:inline-block;width:14px;color:var(--text-faint);transition:.15s;}
+  .chevron.open{transform:rotate(90deg);color:var(--teal);}
+  .name-wrap{display:flex;align-items:center;gap:6px;}
+  .member-row td{background:var(--surface-2);font-size:12px;color:var(--text-muted);}
+  .member-row .name-cell{padding-left:30px;}
+  .delta.up{color:var(--up);}
+  .delta.down{color:var(--down);}
+  .share-bar{display:inline-block;width:36px;height:5px;background:var(--surface-3);border-radius:3px;overflow:hidden;margin-left:8px;vertical-align:middle;}
+  .share-bar span{display:block;height:100%;background:var(--amber);}
+  .group-cell{display:flex;align-items:center;gap:6px;justify-content:flex-end;}
+  .dashboard-meta-edit-btn{
+    background:transparent;border:1px solid var(--border);color:var(--text-faint);
+    font-size:10.5px;padding:2px 7px;border-radius:6px;cursor:pointer;flex-shrink:0;
+  }
+  .dashboard-meta-edit-btn:hover{color:var(--teal);border-color:var(--teal);}
+  .group-select{
+    background:var(--surface-2);border:1px solid var(--border);color:var(--text);
+    border-radius:8px;padding:5px 8px;font-size:12px;font-family:var(--font-kr);
+    max-width:150px;outline:none;
+  }
+  .group-select:focus{border-color:var(--teal);}
+  .group-select:disabled{opacity:.5;}
+  .exclude-btn{
+    background:transparent;border:1px solid var(--border);color:var(--text-faint);
+    font-size:11px;padding:4px 9px;border-radius:7px;cursor:pointer;font-family:var(--font-kr);white-space:nowrap;
+  }
+  .exclude-btn:hover{color:var(--down);border-color:var(--down);}
+  .category-select{
+    background:var(--surface-2);border:1px solid var(--border);color:var(--text);
+    border-radius:8px;padding:5px 8px;font-size:12px;font-family:var(--font-kr);
+    max-width:150px;outline:none;
+  }
+  .category-select:focus{border-color:var(--teal);}
+  .category-exclude-btn{
+    background:transparent;border:1px solid var(--border);color:var(--text-faint);
+    font-size:11px;padding:4px 9px;border-radius:7px;cursor:pointer;font-family:var(--font-kr);white-space:nowrap;
+  }
+  .category-exclude-btn:hover{color:var(--down);border-color:var(--down);}
+  .dist-badge{
+    font-family:var(--font-mono);font-size:10px;color:var(--text-faint);
+    border:1px solid var(--border);border-radius:5px;padding:1px 6px;flex-shrink:0;
+  }
+
+  .empty-msg{padding:30px 0;text-align:center;color:var(--text-faint);font-size:13px;}
+
+  /* ---- settings modal ---- */
+  .overlay{position:fixed;inset:0;background:rgba(0,0,0,0.6);display:flex;align-items:center;justify-content:center;z-index:50;}
+  .month-picker-popup{
+    position:absolute;z-index:80;background:var(--surface-2);border:1px solid var(--border);
+    border-radius:12px;padding:10px;box-shadow:0 12px 32px rgba(0,0,0,0.5);width:220px;
+  }
+  .month-picker-popup.hidden{display:none;}
+  .month-picker-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;padding:0 4px;}
+  .month-picker-head span{font-family:var(--font-mono);font-size:13px;color:var(--text);font-weight:600;}
+  .month-picker-head button{background:transparent;border:none;color:var(--text-muted);font-size:15px;cursor:pointer;padding:2px 8px;border-radius:6px;}
+  .month-picker-head button:hover{background:var(--surface-3);color:var(--teal);}
+  .month-picker-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;}
+  .mp-month-btn{
+    background:var(--surface);border:1px solid var(--border);color:var(--text);
+    font-size:12px;font-family:var(--font-kr);padding:8px 4px;border-radius:8px;cursor:pointer;
+  }
+  .mp-month-btn:hover{border-color:var(--teal);color:var(--teal);}
+  .mp-month-btn.active{background:var(--teal-dim);border-color:var(--teal);color:var(--teal);font-weight:600;}
+  .date-picker-weekdays{display:grid;grid-template-columns:repeat(7,1fr);text-align:center;font-size:10.5px;color:var(--text-faint);margin-bottom:4px;}
+  .date-picker-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;}
+  .dp-day-blank{display:block;}
+  .dp-day-btn{
+    background:var(--surface);border:1px solid transparent;color:var(--text);
+    font-size:11.5px;font-family:var(--font-mono);padding:6px 0;border-radius:7px;cursor:pointer;
+  }
+  .dp-day-btn:hover{border-color:var(--teal);color:var(--teal);}
+  .dp-day-btn.active{background:var(--teal-dim);border-color:var(--teal);color:var(--teal);font-weight:600;}
+  .month-picker-input{cursor:pointer;background:var(--surface-2);}
+  .overlay.hidden{display:none;}
+  .modal{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:26px;width:420px;max-width:90vw;}
+  .modal h3{margin:0 0 8px;font-size:16px;}
+  .modal p{margin:0 0 16px;color:var(--text-muted);font-size:12.5px;line-height:1.6;}
+  .modal input{
+    width:100%;background:var(--surface-2);border:1px solid var(--border);color:var(--text);
+    border-radius:10px;padding:10px 12px;font-size:12.5px;font-family:var(--font-mono);outline:none;margin-bottom:12px;
+  }
+  .modal input:focus{border-color:var(--teal);}
+  .modal .err{color:var(--down);font-size:12px;margin:-4px 0 12px;display:none;}
+  .cat-order-row{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;
+    padding:6px 10px;border-bottom:1px solid var(--border);font-size:12.5px;
+  }
+  .cat-order-row:last-child{border-bottom:none;}
+  .cat-order-btns{display:flex;gap:4px;}
+  .cat-move-btn{
+    background:var(--surface-2);border:1px solid var(--border);color:var(--text-muted);
+    font-size:11px;width:24px;height:22px;border-radius:6px;cursor:pointer;
+  }
+  .cat-move-btn:disabled{opacity:.3;cursor:default;}
+  .cat-move-btn:not(:disabled):hover{border-color:var(--teal);color:var(--teal);}
+  .modal-actions{display:flex;justify-content:flex-end;gap:8px;}
+  .btn{border:none;border-radius:9px;padding:9px 16px;font-size:13px;cursor:pointer;font-family:var(--font-kr);}
+  .btn-primary{background:var(--teal);color:#06231f;font-weight:600;}
+  .btn-ghost{background:transparent;color:var(--text-muted);}
+
+  .skeleton{color:var(--text-faint);font-size:13px;padding:40px 0;text-align:center;}
+
+  .tab-bar{display:flex;gap:6px;border-bottom:1px solid var(--border);margin-bottom:22px;}
+  .tab-btn{
+    background:transparent;border:none;color:var(--text-faint);font-family:var(--font-kr);
+    font-size:14px;font-weight:500;padding:10px 4px;margin-bottom:-1px;cursor:pointer;
+    border-bottom:2px solid transparent;
+  }
+  .tab-btn + .tab-btn{margin-left:14px;}
+  .tab-btn:hover{color:var(--text-muted);}
+  .tab-btn.active{color:var(--teal);border-bottom-color:var(--teal);}
+
+  .invoice-step{margin-bottom:16px;}
+  .invoice-label{display:block;font-size:12.5px;color:var(--text-muted);margin-bottom:6px;}
+  .invoice-mapping{margin-top:6px;border-top:1px solid var(--border);padding-top:18px;}
+  .invoice-hint{font-size:12px;color:var(--text-faint);margin:0 0 14px;}
+  .invoice-col-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:10px;margin-bottom:20px;}
+  .invoice-col-card{background:var(--surface-2);border:1px solid var(--border);border-radius:10px;padding:10px;}
+  .invoice-col-header{font-size:11.5px;color:var(--text-muted);margin-bottom:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .invoice-role-select{
+    width:100%;background:var(--surface);border:1px solid var(--border);color:var(--text);
+    border-radius:7px;padding:5px 6px;font-size:12px;font-family:var(--font-kr);margin-bottom:6px;
+  }
+  .invoice-month-input{
+    width:100%;background:var(--surface);border:1px solid var(--border);color:var(--text);
+    border-radius:7px;padding:5px 6px;font-size:12px;font-family:var(--font-mono);
+  }
+  .invoice-preview-title{font-size:11.5px;color:var(--text-faint);margin-bottom:8px;}
+  .invoice-match-summary{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;margin:10px 0 14px;}
+  .release-mgmt{margin-top:10px;border-top:1px solid var(--border);padding-top:14px;}
+  .release-mgmt-row{
+    display:grid;grid-template-columns:1fr 70px 60px 60px;align-items:center;gap:10px;
+    padding:7px 4px;border-bottom:1px solid rgba(35,42,54,0.6);font-size:12.5px;
+  }
+  .release-mgmt-row:last-of-type{border-bottom:none;}
+  .release-mgmt-name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .release-mgmt-month{font-family:var(--font-mono);color:var(--text-muted);}
+  .invoice-status{
+    margin-top:14px;font-size:12.5px;color:var(--teal);background:rgba(45,212,191,0.08);
+    border:1px solid rgba(45,212,191,0.3);border-radius:9px;padding:9px 12px;
+  }
+  .dropzone{
+    border:1.5px dashed var(--border);border-radius:12px;padding:22px;text-align:center;
+    cursor:pointer;transition:.15s;
+  }
+  .dropzone.drag-over{border-color:var(--teal);background:rgba(45,212,191,0.05);}
+  .dropzone input[type=file]{display:block;margin:0 auto 10px;color:var(--text-muted);font-size:12px;}
+  .dropzone-hint{font-size:12px;color:var(--text-faint);margin:0;}
+  .invoice-paste-area{
+    width:100%;min-height:64px;background:var(--surface-2);border:1px solid var(--border);color:var(--text);
+    border-radius:10px;padding:10px 12px;font-size:12px;font-family:var(--font-mono);resize:vertical;
+  }
+  .manual-row-inputs{display:flex;gap:10px;flex-wrap:wrap;align-items:flex-end;margin-bottom:16px;}
+  .manual-field{display:flex;flex-direction:column;gap:4px;}
+  .manual-field label{font-size:11px;color:var(--text-faint);}
+  .manual-del-btn{
+    background:transparent;border:1px solid var(--border);color:var(--text-faint);
+    font-size:11px;padding:4px 9px;border-radius:7px;cursor:pointer;font-family:var(--font-kr);
+  }
+  .manual-del-btn:hover{color:var(--down);border-color:var(--down);}
+
+  .bep-add-row{display:flex;gap:8px;align-items:center;margin-bottom:16px;flex-wrap:wrap;}
+  .bep-list-row{
+    display:grid;grid-template-columns:170px 84px 1fr 90px 26px;align-items:center;gap:14px;
+    padding:10px 6px;border-bottom:1px solid rgba(35,42,54,0.6);cursor:pointer;border-radius:8px;
+  }
+  .bep-list-date{font-family:var(--font-mono);font-size:11.5px;color:var(--text-faint);}
+  .bep-list-row:hover{background:rgba(255,255,255,0.02);}
+  .bep-list-row.selected{background:var(--teal-dim);}
+  .bep-list-name{font-size:13px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:6px;}
+  .bep-waiting-dot{width:6px;height:6px;border-radius:50%;background:var(--amber);flex-shrink:0;display:inline-block;}
+  .bep-progress-track{height:8px;background:var(--surface-2);border-radius:5px;overflow:hidden;}
+  .bep-progress-fill{height:100%;background:linear-gradient(90deg,var(--teal),rgba(45,212,191,0.5));border-radius:5px;}
+  .bep-progress-fill.done{background:linear-gradient(90deg,var(--up),rgba(52,211,153,0.6));}
+  .bep-progress-fill.empty{background:transparent;}
+  .bep-pct{font-family:var(--font-mono);font-size:12.5px;color:var(--text-muted);text-align:right;white-space:nowrap;}
+  .bep-pct.done{color:var(--up);font-weight:600;}
+  .bep-pct.waiting{color:var(--amber);font-family:var(--font-kr);font-size:11.5px;}
+  .bep-del-btn{
+    background:transparent;border:none;color:var(--text-faint);font-size:16px;line-height:1;
+    cursor:pointer;width:26px;height:26px;border-radius:6px;
+  }
+  .bep-del-btn:hover{color:var(--down);background:rgba(248,113,113,0.1);}
+  .bep-waiting-tag{
+    font-size:10.5px;font-family:var(--font-kr);color:var(--amber);border:1px solid rgba(245,166,35,0.4);
+    border-radius:6px;padding:2px 7px;margin-left:8px;vertical-align:middle;
+  }
+  .bep-waiting-tag.overdue{color:var(--down);border-color:rgba(248,113,113,0.4);}
+  .bep-waiting-tag.upcoming{color:var(--amber);border-color:rgba(245,166,35,0.4);}
+  .bep-waiting-notice{
+    font-size:12px;color:var(--amber);background:rgba(245,166,35,0.08);border:1px solid rgba(245,166,35,0.3);
+    border-radius:9px;padding:9px 12px;
+  }
+  .bep-waiting-row{display:flex;gap:10px;align-items:stretch;margin-bottom:16px;}
+  .bep-waiting-row .bep-waiting-notice{flex:1;margin-bottom:0;display:flex;align-items:center;}
+  .bep-link-trigger-box{
+    flex-shrink:0;min-width:110px;background:var(--surface-2);border:1px solid var(--teal);color:var(--teal);
+    border-radius:9px;padding:8px 12px;font-size:11.5px;font-family:var(--font-kr);cursor:pointer;
+    line-height:1.5;text-align:center;
+  }
+  .bep-link-trigger-box:hover{background:var(--teal-dim);}
+  .bep-link-trigger-box span{font-size:10.5px;color:var(--text-muted);display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:140px;}
+  .schedule-table th, .schedule-table td{text-align:left;}
+  .schedule-table td:last-child{display:flex;gap:6px;white-space:nowrap;}
+  .schedule-badge{font-size:11px;padding:2px 8px;border-radius:6px;font-family:var(--font-kr);}
+  .schedule-badge.released{color:var(--teal);border:1px solid rgba(45,212,191,0.35);}
+  .schedule-badge.planned{color:var(--amber);border:1px solid rgba(245,166,35,0.35);}
+  .schedule-badge.overdue{color:var(--down);border:1px solid rgba(248,113,113,0.4);}
+  .schedule-badge.synced{color:var(--up);border:1px solid rgba(52,211,153,0.35);}
+  .schedule-badge.waiting{color:var(--text-faint);border:1px solid var(--border);}
+  .bep-stat-cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:18px;}
+  .bep-settings-row{display:flex;gap:12px;align-items:flex-end;flex-wrap:wrap;margin-bottom:16px;}
+  .bep-cost-row{display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap;}
+  .bep-cost-won{font-size:12px;color:var(--text-faint);margin-left:-4px;}
+  .bep-cost-total-row{
+    display:flex;justify-content:space-between;align-items:center;
+    border-top:1px solid var(--border);margin-top:8px;padding-top:10px;
+    font-size:13px;color:var(--text-muted);
+  }
+  .bep-cost-total-row span:last-child{font-family:var(--font-mono);font-size:15px;font-weight:600;color:var(--amber);}
+  .bep-link-box{
+    display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;
+    background:rgba(245,166,35,0.06);border:1px solid rgba(245,166,35,0.25);border-radius:9px;
+    padding:10px 12px;margin-bottom:12px;font-size:12.5px;
+  }
+  .bep-link-box-col{flex-direction:column;align-items:stretch;}
+  .bep-suggest-btn{font-size:12px;}
+
+  @media (max-width:860px){
+    .summary-grid{grid-template-columns:repeat(2,1fr);}
+    .search-input{width:160px;}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div>
+      <h1>음원 정산 대시보드</h1>
+      <p>Since 2025 이후 ~</p>
+    </div>
+    <div class="header-right">
+      <span class="updated-tag" id="updatedTag"><span class="dot"></span>불러오는 중…</span>
+      <button class="icon-btn" id="settingsBtn" title="연동 설정">⚙</button>
+      <button class="icon-btn" id="refreshBtn" title="새로고침">⟳</button>
+    </div>
+  </header>
+
+  <div class="tab-bar" id="tabBar">
+    <button type="button" class="tab-btn active" data-tab="dashboard">대시보드</button>
+    <button type="button" class="tab-btn" data-tab="schedule">음원 발매 스케줄</button>
+    <button type="button" class="tab-btn" data-tab="bep">BEP</button>
+    <button type="button" class="tab-btn" data-tab="rs">RS</button>
+    <button type="button" class="tab-btn" data-tab="invoice">정산서 등록</button>
+  </div>
+
+  <div id="dashboardTab">
+    <div id="content">
+      <div class="skeleton">데이터를 불러오고 있어요…</div>
+    </div>
+  </div>
+
+  <div id="scheduleTab" style="display:none;"></div>
+  <div id="bepTab" style="display:none;"></div>
+  <div id="rsTab" style="display:none;"></div>
+  <div id="invoiceTab" style="display:none;"></div>
+
+</div>
+
+<!-- 공용 월 선택 팝업 (모든 월 입력란이 이걸 공유) -->
+<div class="month-picker-popup hidden" id="monthPickerPopup">
+  <div class="month-picker-head">
+    <button type="button" id="mpPrevYear">‹</button>
+    <span id="mpYearLabel">2025</span>
+    <button type="button" id="mpNextYear">›</button>
+  </div>
+  <div class="month-picker-grid" id="mpGrid"></div>
+</div>
+
+<!-- 발매일처럼 일(day)까지 필요한 입력란용 캘린더 팝업 -->
+<div class="month-picker-popup hidden" id="datePickerPopup">
+  <div class="month-picker-head">
+    <button type="button" id="dpPrevMonth">‹</button>
+    <span id="dpMonthLabel">2025년 1월</span>
+    <button type="button" id="dpNextMonth">›</button>
+  </div>
+  <div class="date-picker-weekdays">
+    <span>일</span><span>월</span><span>화</span><span>수</span><span>목</span><span>금</span><span>토</span>
+  </div>
+  <div class="date-picker-grid" id="dpGrid"></div>
+</div>
+
+<!-- BEP 음원 데이터 수동 연결 팝업 -->
+<div class="overlay hidden" id="bepLinkOverlay">
+  <div class="modal">
+    <h3>음원 데이터 연결</h3>
+    <p>제목이 정확히 일치하지 않아도 실제 정산 데이터와 연결할 수 있어요.</p>
+    <div id="bepLinkModalBody"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="bepLinkCloseBtn">닫기</button>
+    </div>
+  </div>
+</div>
+
+<!-- BEP 내용(목표기간/발매일/메모/제작비) 수정 팝업 -->
+<div class="overlay hidden" id="bepEditOverlay">
+  <div class="modal">
+    <h3>음원 정보 수정</h3>
+    <div id="bepEditModalBody"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="bepEditCloseBtn">닫기</button>
+      <button class="btn btn-primary" id="bepEditSaveBtn">저장</button>
+    </div>
+  </div>
+</div>
+
+<!-- 음원 발매 스케줄 등록/수정 팝업 -->
+<div class="overlay hidden" id="scheduleModalOverlay">
+  <div class="modal">
+    <h3 id="scheduleModalTitle">신규 음원 등록</h3>
+    <div id="scheduleModalBody"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="scheduleModalCloseBtn">닫기</button>
+      <button class="btn btn-primary" id="scheduleModalSaveBtn">저장</button>
+    </div>
+  </div>
+</div>
+
+<!-- 대시보드 그룹/카테고리 수정 팝업 -->
+<div class="overlay hidden" id="dashboardMetaOverlay">
+  <div class="modal">
+    <h3 id="dashboardMetaModalTitle">그룹/카테고리 수정</h3>
+    <div id="dashboardMetaModalBody"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="dashboardMetaCloseBtn">닫기</button>
+      <button class="btn btn-primary" id="dashboardMetaSaveBtn">저장</button>
+    </div>
+  </div>
+</div>
+
+<!-- settings modal -->
+<div class="overlay hidden" id="overlay">
+  <div class="modal">
+    <h3>Apps Script 연동 설정</h3>
+    <p>배포한 Apps Script 웹앱의 URL(…/exec 로 끝나는 주소)을 붙여넣으세요. 이 브라우저에 저장되어 다음에 다시 입력하지 않아도 돼요.</p>
+    <input type="text" id="urlInput" placeholder="https://script.google.com/macros/s/.../exec" />
+    <div class="err" id="urlErr"></div>
+    <div class="modal-actions">
+      <button class="btn btn-ghost" id="cancelBtn">닫기</button>
+      <button class="btn btn-primary" id="saveUrlBtn">연결</button>
+    </div>
+
+    <div style="border-top:1px solid var(--border);margin:20px 0 16px;"></div>
+    <h3 style="font-size:14px;">그룹 분류 DB에 고정</h3>
+    <p>지금 자동으로 분류된 그룹을 '그룹매핑' 시트에 그대로 저장해요. 이미 수동으로 지정했거나 이전에 저장한 항목은 건드리지 않고, 아직 매핑이 없는 앨범만 채워 넣어요. 한 번 저장하고 나면 이후 그룹 관리는 시트 기준으로 동작해요.</p>
+    <div class="modal-actions" style="justify-content:flex-start;">
+      <button class="btn btn-ghost" id="seedBtn" style="border:1px solid var(--border);">지금 분류 저장하기</button>
+      <span id="seedStatus" style="font-size:12px;color:var(--text-muted);align-self:center;"></span>
+    </div>
+
+    <div style="border-top:1px solid var(--border);margin:20px 0 16px;"></div>
+    <h3 style="font-size:14px;">카테고리 순서 관리</h3>
+    <p>표에서 지정한 카테고리들이 어떤 순서로 보일지 정해요 (그룹과는 별도 분류예요). ▲▼로 순서를 바꾸고 저장하세요.</p>
+    <div id="categoryOrderList" style="max-height:180px;overflow-y:auto;margin-bottom:10px;"></div>
+    <div class="modal-actions" style="justify-content:flex-start;">
+      <button class="btn btn-ghost" id="categoryOrderSaveBtn" style="border:1px solid var(--border);">순서 저장하기</button>
+      <span id="categoryOrderStatus" style="font-size:12px;color:var(--text-muted);align-self:center;"></span>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+
+  var STORAGE_KEY = 'osDashboardApiUrl';
+  var state = {
+    months: [],
+    albums: [],
+    viewMode: 'group',     // 'group' | 'individual' | 'category'
+    sortBy: 'last',        // 'last' | 'total'
+    search: '',
+    expanded: new Set(),
+    lastIdx: 0,
+    topN: 10,
+    selectedMonthIdx: null, // 차트 클릭으로 고정한 달 (null이면 최신월)
+    sortDir: 'desc', // 'asc' | 'desc'
+    periodRange: { start: null, end: null }, // null이면 전체 기간(25.01~선택달) 기본값
+    categoryOrder: {}, // { 카테고리명: 순서번호 }
+    groupMapping: {}, // { 앨범명: 그룹명 } 원본 매핑 (정산 데이터 없는 음원의 그룹 조회용)
+    categoryMapping: {}, // { 앨범명: 카테고리명 } 원본 매핑
+    categoryOrderDraft: [], // 설정 모달에서 편집 중인 카테고리 순서 초안
+    chartFilter: { mode: 'all', items: [], query: '' }, // mode: 'all' | 'include' | 'exclude'
+    releaseOverrides: {}, // { 앨범명: 발매월 } 수동 등록분
+    scheduleSearch: '',
+    scheduleStatus: '',
+    invoice: {
+      mode: 'file', // 'file' | 'manual'
+      distributor: '',
+      fileName: '',
+      headers: [],
+      dataRows: [],
+      nameColIdx: null,
+      monthMap: {}, // colIdx(string) -> 'YYYY-MM' or ''
+      manualRows: [], // [{ month, name, amount }]
+      vostokParsed: null, // VOSTOK 'Album_Digital' 형식 자동인식 결과: { sheetName, settlementMonth, distributor, rows:[{name,amount}] }
+      lastParsed: null, // 워크북 전체 파싱 결과 (VOSTOK 인식 취소 시 일반 매핑으로 전환할 때 재사용)
+      status: ''
+    },
+    bep: {
+      targets: [], // [{name, targetMonths, startMonth, memo}]
+      costs: {},   // { 앨범명: [{label, amount}, ...] }
+      selectedAlbum: null,
+      addQuery: '',
+      costDraft: [], // 현재 선택된 음원의 제작비 편집 중 항목들
+      status: ''
+    }
+  };
+  var chartInstance = null;
+
+  // ---------- utils ----------
+  function $(sel){ return document.querySelector(sel); }
+  function el(tag, cls, html){ var n=document.createElement(tag); if(cls) n.className=cls; if(html!=null) n.innerHTML=html; return n; }
+  function esc(s){ return String(s).replace(/[&<>"']/g, function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];}); }
+
+  function fmtWon(n){ return Math.round(n).toLocaleString('ko-KR') + '원'; }
+  function fmtWonShort(n){
+    var v = Math.round(n);
+    var sign = v < 0 ? '-' : '';
+    v = Math.abs(v);
+    if (v >= 1e8) return sign + (v/1e8).toFixed(2).replace(/\.00$/,'') + '억원';
+    if (v >= 1e4) return sign + Math.round(v/1e4).toLocaleString('ko-KR') + '만원';
+    return sign + v.toLocaleString('ko-KR') + '원';
+  }
+  function fmtPct(n){
+    if (n == null || !isFinite(n)) return '–';
+    var s = n >= 0 ? '+' : '';
+    return s + n.toFixed(1) + '%';
+  }
+  function monthShort(key){ var p=key.split('-'); return p[0].slice(2)+'.'+parseInt(p[1],10); }
+  function monthLong(key){ var p=key.split('-'); return p[0]+'년 '+parseInt(p[1],10)+'월'; }
+
+  // ---------- data fetch ----------
+  function getApiUrl(){ return localStorage.getItem(STORAGE_KEY) || ''; }
+  function setApiUrl(u){ localStorage.setItem(STORAGE_KEY, u); }
+
+  function loadData(){
+    var url = getApiUrl();
+    if (!url) { openSettings('연동된 Apps Script 주소가 없어요. 먼저 배포한 웹앱 URL을 입력해주세요.'); renderSkeletonGone(); return; }
+
+    $('#content').innerHTML = '<div class="skeleton">데이터를 불러오고 있어요…</div>';
+    var bustUrl = url + (url.indexOf('?') === -1 ? '?' : '&') + '_t=' + Date.now();
+    fetch(bustUrl, { cache: 'no-store' })
+      .then(function(r){ return r.json(); })
+      .then(function(json){
+        if (!json.ok) throw new Error(json.error || '알 수 없는 오류');
+        state.months = json.data.months;
+        state.albums = json.data.albums;
+        state.categoryOrder = json.data.categoryOrder || {};
+        state.bep.targets = json.data.bepTargets || [];
+        state.bep.costs = json.data.bepCosts || {};
+        state.releaseOverrides = json.data.releaseOverrides || {};
+        state.groupMapping = json.data.groupMapping || {};
+        state.categoryMapping = json.data.categoryMapping || {};
+        state.lastIdx = computeLastCompleteIdx();
+        render();
+        renderBepTab();
+        renderScheduleTab();
+        renderRsTab();
+      })
+      .catch(function(err){
+        $('#content').innerHTML = '<div class="skeleton">데이터를 불러오지 못했어요: '+esc(err.message)+'<br/>URL이 정확한지, 배포 권한이 \'모든 사용자\'로 되어 있는지 확인해주세요.</div>';
+      });
+  }
+
+  function computeLastCompleteIdx(){
+    for (var i = state.months.length - 1; i >= 0; i--){
+      var m = state.months[i], sum = 0;
+      for (var j=0;j<state.albums.length;j++) sum += (state.albums[j].monthly[m] || 0);
+      if (sum > 0) return i;
+    }
+    return 0;
+  }
+
+  function getActiveMonthIdx(){
+    return (state.selectedMonthIdx != null) ? state.selectedMonthIdx : state.lastIdx;
+  }
+
+  function getFilterSummaryText(){
+    var cf = state.chartFilter;
+    if (cf.mode === 'all' || !cf.items.length) return '';
+    var gCount = cf.items.filter(function(i){ return i.type==='group'; }).length;
+    var aCount = cf.items.filter(function(i){ return i.type==='album'; }).length;
+    var parts = [];
+    if (gCount) parts.push('그룹 '+gCount+'개');
+    if (aCount) parts.push('앨범 '+aCount+'개');
+    return ' · '+(cf.mode==='include'?'포함':'제외')+': '+parts.join(', ');
+  }
+
+  // ---------- grouping ----------
+  function buildRows(){
+    var albums = getFilteredAlbumsForChart(); // 차트의 포함/제외 필터를 그대로 반영
+    if (state.viewMode === 'individual'){
+      return albums.map(function(a){
+        return { key: a.name+'@'+a.distributor, name: a.name, monthly: a.monthly, members: [a] };
+      });
+    }
+    var groupKeyFn = state.viewMode === 'category' ? function(a){ return a.category; } : function(a){ return a.group; };
+    var map = {}, order = [];
+    albums.forEach(function(a){
+      var key = groupKeyFn(a);
+      if (!map[key]){
+        var monthly = {}; state.months.forEach(function(m){ monthly[m]=0; });
+        map[key] = { key:key, name:key, monthly:monthly, members:[] };
+        order.push(key);
+      }
+      var g = map[key];
+      state.months.forEach(function(m){ g.monthly[m] += (a.monthly[m]||0); });
+      g.members.push(a);
+    });
+    return order.map(function(k){ return map[k]; });
+  }
+
+  // ---------- render ----------
+  function render(){
+    var months = state.months;
+    var activeIdx = getActiveMonthIdx();
+    var lastM = months[activeIdx];
+    var prevM = activeIdx > 0 ? months[activeIdx-1] : null;
+
+    $('#updatedTag').innerHTML = '<span class="dot"></span>'+monthLong(months[state.lastIdx])+' 기준';
+
+    var rows = buildRows();
+
+    // search filter
+    var q = state.search.trim().toLocaleLowerCase();
+    var filtered = !q ? rows : rows.filter(function(r){
+      if (r.name.toLocaleLowerCase().indexOf(q) !== -1) return true;
+      return r.members.some(function(m){ return m.name.toLocaleLowerCase().indexOf(q) !== -1; });
+    });
+
+    var unitLabel = state.viewMode === 'group' ? '그룹' : (state.viewMode === 'category' ? '카테고리' : '앨범');
+
+    var html = '';
+    html += summaryHtmlWrap();
+    html += chartPanelHtml();
+    html += controlsHtml();
+    html += top10Html(rows, lastM);
+    html += tableHtmlWrap(filtered, lastM, prevM, unitLabel);
+
+    $('#content').innerHTML = html;
+    bindControlEvents();
+    bindChartFilterEvents();
+    bindTableEvents(filtered);
+    drawChart();
+  }
+
+  function renderSkeletonGone(){
+    $('#content').innerHTML = '<div class="skeleton">설정에서 Apps Script URL을 입력하면 바로 시작할 수 있어요.</div>';
+  }
+
+  /**
+   * 월별 매출 추이의 포함/제외 필터를 그대로 반영해서 상단 매출/전월대비를 계산합니다.
+   * 필터가 '전체'면 전체 앨범 기준과 동일합니다.
+   */
+  function computeSummaryData(){
+    var months = state.months;
+    var idx = (state.selectedMonthIdx != null) ? state.selectedMonthIdx : state.lastIdx;
+    var lastM = months[idx];
+    var prevM = idx > 0 ? months[idx-1] : null;
+    var albumsForSummary = getFilteredAlbumsForChart();
+    var totalLast = 0, totalPrev = 0;
+    albumsForSummary.forEach(function(a){
+      totalLast += (a.monthly[lastM]||0);
+      if (prevM) totalPrev += (a.monthly[prevM]||0);
+    });
+    var momPct = (prevM && totalPrev>0) ? ((totalLast-totalPrev)/totalPrev*100) : null;
+    return { lastM: lastM, prevM: prevM, totalLast: totalLast, momPct: momPct, idx: idx };
+  }
+
+  function summaryHtmlWrap(){
+    return '<div class="summary-grid" id="summaryPanel">' + summaryHtmlInner() + '</div>';
+  }
+
+  function summaryHtmlInner(){
+    var d = computeSummaryData();
+    var momClass = d.momPct==null ? '' : (d.momPct>=0?'up':'down');
+    var momArrow = d.momPct==null ? '' : (d.momPct>=0?'▲ ':'▼ ');
+    var cf = state.chartFilter;
+    var filterNote = (cf.mode !== 'all' && cf.items.length)
+      ? ' <span style="color:var(--teal);">· '+(cf.mode==='include'?'선택 항목만':'선택 항목 제외')+'</span>'
+      : '';
+    return ''+
+      '<div class="card">'+
+        '<div class="label">'+monthLong(d.lastM)+' 매출'+filterNote+'</div>'+
+        '<div class="value">'+fmtWonShort(d.totalLast)+'</div>'+
+        '<div class="sub">'+fmtWon(d.totalLast)+'</div>'+
+      '</div>'+
+      '<div class="card">'+
+        '<div class="label">전월 대비'+filterNote+'</div>'+
+        '<div class="value '+momClass+'">'+(d.momPct==null?'–':fmtPct(d.momPct))+'</div>'+
+        '<div class="sub '+momClass+'">'+(d.momPct==null?'비교할 전월 데이터 없음':momArrow+'전월 대비 변화')+'</div>'+
+      '</div>';
+  }
+
+  function refreshSummaryPanel(){
+    var panel = document.getElementById('summaryPanel');
+    if (!panel) return;
+    panel.innerHTML = summaryHtmlInner();
+  }
+
+  function chartPanelHtml(){
+    return '<div class="panel" id="chartPanel">' + chartPanelInner() + '</div>';
+  }
+
+  function chartPanelInner(){
+    var cf = state.chartFilter;
+    var hintText = '2025-01 ~ ' + monthLong(state.months[state.lastIdx]) + getFilterSummaryText();
+
+    var modeButtons = ''+
+      '<div class="mode-seg" id="chartModeSeg">'+
+        '<button data-mode="all" class="'+(cf.mode==='all'?'active':'')+'">전체</button>'+
+        '<button data-mode="include" class="'+(cf.mode==='include'?'active':'')+'">포함만 보기</button>'+
+        '<button data-mode="exclude" class="'+(cf.mode==='exclude'?'active':'')+'">제외하고 보기</button>'+
+      '</div>';
+
+    var searchArea = '';
+    if (cf.mode !== 'all'){
+      searchArea = ''+
+        '<div class="filter-input-wrap">'+
+          '<input type="text" class="filter-input" id="chartFilterInput" placeholder="그룹 또는 앨범명 검색해서 추가" value="'+esc(cf.query||'')+'" autocomplete="off" />'+
+          '<div id="chartSuggestBox">'+(cf.query ? suggestListHtml(cf.query) : '')+'</div>'+
+        '</div>';
+    }
+
+    var chipsHtml = '';
+    if (cf.items.length){
+      chipsHtml = '<div class="filter-chips">'+cf.items.map(function(it,idx){
+        return '<span class="chip"><span class="tag">'+typeLabel(it.type)+'</span>'+esc(it.name)+'<button type="button" data-idx="'+idx+'">×</button></span>';
+      }).join('')+'</div>';
+    } else if (cf.mode !== 'all'){
+      chipsHtml = '<div class="filter-empty-hint">선택한 항목이 없어요. 검색해서 추가해보세요.</div>';
+    }
+
+    var displayMonths = getChartMonths();
+    var albumsForChart = getFilteredAlbumsForChart();
+    var releaseMap = computeReleaseMap(albumsForChart, displayMonths);
+    var settlementMap = computeNewSettlementMap(albumsForChart, displayMonths);
+    var selIdx = state.selectedMonthIdx;
+    var releaseDetail = '';
+    if (selIdx != null && releaseMap[selIdx]){
+      var names = releaseMap[selIdx];
+      releaseDetail += '<div class="release-detail">'+
+        '<div class="release-detail-head">'+
+          '<span class="release-month">'+monthLong(displayMonths[selIdx])+' 신규 발매</span>'+
+          '<span class="release-count">'+names.length+'건</span>'+
+        '</div>'+
+        '<div class="release-names">'+names.map(function(n){ return '<div>'+esc(n.name)+(n.date?' <span class="release-date">'+esc(n.date)+'</span>':'')+'</div>'; }).join('')+'</div>'+
+      '</div>';
+    }
+    if (selIdx != null && settlementMap[selIdx]){
+      var items = settlementMap[selIdx];
+      releaseDetail += '<div class="release-detail settlement-detail">'+
+        '<div class="release-detail-head">'+
+          '<span class="release-month settlement-month">'+monthLong(displayMonths[selIdx])+' 신규 정산 (기존 곡 · 유통사 추가)</span>'+
+          '<span class="release-count">'+items.length+'건</span>'+
+        '</div>'+
+        '<div class="release-names">'+items.map(function(it){ return '<div>'+esc(it.name)+' <span class="dist-badge">'+esc(it.distributor)+'</span></div>'; }).join('')+'</div>'+
+      '</div>';
+    }
+
+    return ''+
+      '<div class="panel-head"><h2>월별 매출 추이</h2><span class="hint">'+hintText+'</span></div>'+
+      '<div class="chart-filter">'+modeButtons+searchArea+'</div>'+
+      chipsHtml+
+      '<div class="chart-box"><canvas id="trendChart"></canvas></div>'+
+      '<div class="chart-legend">'+
+        '<div class="legend-dots">'+
+          '<span><span class="dot-sm" style="background:#2dd4bf;"></span>신규 발매 1건</span>'+
+          '<span><span class="dot-sm" style="background:#f5a623;"></span>신규 발매 2건 이상</span>'+
+          '<span><span class="dot-sm" style="background:#a78bfa;border-radius:2px;"></span>신규 정산(유통사 추가)</span>'+
+        '</div>'+
+      '</div>'+
+      releaseDetail;
+  }
+
+  function suggestListHtml(query){
+    var q = query.trim().toLocaleLowerCase();
+    if (!q) return '';
+    var cf = state.chartFilter;
+    var selectedKeys = {};
+    cf.items.forEach(function(it){ selectedKeys[it.type+':'+it.name] = true; });
+
+    var matches = [];
+    getAllGroupNames().forEach(function(g){
+      if (g.toLocaleLowerCase().indexOf(q)!==-1 && !selectedKeys['group:'+g]) matches.push({type:'group', name:g});
+    });
+    getAllDistributorNames().forEach(function(d){
+      if (d.toLocaleLowerCase().indexOf(q)!==-1 && !selectedKeys['distributor:'+d]) matches.push({type:'distributor', name:d});
+    });
+    getAllCategoryNames().forEach(function(c){
+      if (c.toLocaleLowerCase().indexOf(q)!==-1 && !selectedKeys['category:'+c]) matches.push({type:'category', name:c});
+    });
+    state.albums.forEach(function(a){
+      if (a.name.toLocaleLowerCase().indexOf(q)!==-1 && !selectedKeys['album:'+a.name]) matches.push({type:'album', name:a.name});
+    });
+    matches = matches.slice(0, 8);
+
+    if (!matches.length){
+      return '<div class="filter-suggest"><div class="filter-suggest-item" style="color:var(--text-faint);cursor:default;">검색 결과가 없어요</div></div>';
+    }
+    return '<div class="filter-suggest">'+matches.map(function(m){
+      return '<div class="filter-suggest-item" data-type="'+m.type+'" data-name="'+esc(m.name)+'">'+
+        '<span>'+esc(m.name)+'</span><span class="tag">'+typeLabel(m.type)+'</span>'+
+      '</div>';
+    }).join('')+'</div>';
+  }
+
+  function getFilteredAlbumsForChart(){
+    var cf = state.chartFilter;
+    if (cf.mode === 'all' || cf.items.length === 0) return state.albums;
+    function matches(a){
+      return cf.items.some(function(it){
+        if (it.type === 'album') return a.name === it.name;
+        if (it.type === 'distributor') return a.distributor === it.name;
+        if (it.type === 'category') return a.category === it.name;
+        return a.group === it.name; // group
+      });
+    }
+    if (cf.mode === 'include') return state.albums.filter(matches);
+    return state.albums.filter(function(a){ return !matches(a); });
+  }
+
+  function bindChartFilterEvents(){
+    var seg = document.getElementById('chartModeSeg');
+    if (seg) seg.addEventListener('click', function(e){
+      var b = e.target.closest('button'); if (!b) return;
+      state.chartFilter.mode = b.dataset.mode;
+      state.chartFilter.query = '';
+      if (state.chartFilter.mode === 'all') state.chartFilter.items = [];
+      render();
+      var fi = document.getElementById('chartFilterInput');
+      if (fi) fi.focus();
+    });
+    var input = document.getElementById('chartFilterInput');
+    if (input) input.addEventListener('input', function(){
+      state.chartFilter.query = input.value;
+      var box = document.getElementById('chartSuggestBox');
+      if (box){
+        box.innerHTML = state.chartFilter.query ? suggestListHtml(state.chartFilter.query) : '';
+        bindSuggestItemHandlers();
+      }
+    });
+    bindSuggestItemHandlers();
+    document.querySelectorAll('.filter-chips .chip button').forEach(function(btn){
+      btn.addEventListener('click', function(){
+        var idx = parseInt(btn.dataset.idx, 10);
+        state.chartFilter.items.splice(idx, 1);
+        render();
+      });
+    });
+  }
+
+  function bindSuggestItemHandlers(){
+    document.querySelectorAll('.filter-suggest-item').forEach(function(item){
+      item.addEventListener('click', function(){
+        var type = item.dataset.type, name = item.dataset.name;
+        if (!type || !name) return;
+        state.chartFilter.items.push({ type: type, name: name });
+        state.chartFilter.query = '';
+        render();
+        var i = document.getElementById('chartFilterInput');
+        if (i) i.focus();
+      });
+    });
+  }
+
+  function controlsHtml(){
+    return ''+
+    '<div class="controls">'+
+      '<div class="seg" id="viewToggle">'+
+        '<button data-mode="group" class="'+(state.viewMode==='group'?'active':'')+'">그룹별 보기</button>'+
+        '<button data-mode="individual" class="'+(state.viewMode==='individual'?'active':'')+'">개별 앨범별 보기</button>'+
+        '<button data-mode="category" class="'+(state.viewMode==='category'?'active':'')+'">카테고리별 보기</button>'+
+      '</div>'+
+      '<input type="text" class="search-input" id="searchInput" placeholder="앨범명 또는 그룹명 검색" value="'+esc(state.search)+'" />'+
+    '</div>';
+  }
+
+  function top10Html(rows, lastM){
+    var n = state.topN;
+    var sorted = rows.slice().sort(function(a,b){ return (b.monthly[lastM]||0)-(a.monthly[lastM]||0); }).slice(0,n);
+    var max = sorted.length ? (sorted[0].monthly[lastM]||1) : 1;
+    var rowsHtml = sorted.map(function(r, i){
+      var v = r.monthly[lastM] || 0;
+      var pct = max>0 ? Math.max(2, Math.round(v/max*100)) : 0;
+      return '<div class="top10-row">'+
+        '<div class="top10-rank'+(i<3?' gold':'')+'">'+(i+1)+'</div>'+
+        '<div class="top10-mid">'+
+          '<div class="top10-name">'+esc(r.name)+'</div>'+
+          '<div class="top10-bar-track"><div class="top10-bar-fill" style="width:'+pct+'%;"></div></div>'+
+        '</div>'+
+        '<div class="top10-amount">'+fmtWonShort(v)+'</div>'+
+      '</div>';
+    }).join('');
+    var topNSeg = '<div class="mode-seg" id="topNSeg">'+
+      [10,20,30,50].map(function(v){
+        return '<button data-n="'+v+'" class="'+(state.topN===v?'active':'')+'">TOP '+v+'</button>';
+      }).join('')+
+    '</div>';
+    return ''+
+    '<div class="panel">'+
+      '<div class="panel-head"><h2>TOP '+n+'</h2>'+
+        '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">'+
+          '<span class="hint">'+monthLong(lastM)+' 매출 기준'+getFilterSummaryText()+'</span>'+topNSeg+
+        '</div>'+
+      '</div>'+
+      '<div class="top10-list">'+(rowsHtml || '<div class="empty-msg">데이터가 없어요.</div>')+'</div>'+
+    '</div>';
+  }
+
+  function tableHtmlWrap(rows, lastM, prevM, unitLabel){
+    return '<div class="panel" id="tablePanel">' + tableHtmlInner(rows, lastM, prevM, unitLabel) + '</div>';
+  }
+
+  function tableHtmlInner(rows, lastM, prevM, unitLabel){
+    var sortKeyFn = state.sortBy === 'total'
+      ? function(o){ return periodTotal(o); }
+      : function(o){ return o.monthly[lastM]||0; };
+    var cmp = (state.sortDir === 'asc')
+      ? function(a,b){ return sortKeyFn(a)-sortKeyFn(b); }
+      : function(a,b){ return sortKeyFn(b)-sortKeyFn(a); };
+    var sorted = rows.slice().sort(cmp);
+    var grandTotal = rows.reduce(function(s,r){ return s+periodTotal(r); }, 0) || 1;
+    var showGroupCol = state.viewMode === 'individual';
+    var multiDist = getAllDistributorNames().length > 1;
+    var range = getPeriodRangeIdx();
+
+    var bodyHtml = sorted.map(function(r){
+      var last = r.monthly[lastM]||0;
+      var prev = prevM ? (r.monthly[prevM]||0) : null;
+      var delta = (prev!=null && prev>0) ? ((last-prev)/prev*100) : null;
+      var total = periodTotal(r);
+      var share = grandTotal>0 ? (total/grandTotal*100) : 0;
+      var hasMembers = (state.viewMode === 'group' || state.viewMode === 'category') && r.members.length > 1;
+      var rowKey = esc(r.key);
+
+      var groupCellHtml = '';
+      var categoryCellHtml = '';
+      if (showGroupCol){
+        var album = r.members[0];
+        groupCellHtml = '<td><div class="group-cell">'+esc(album.group)+
+          '<button type="button" class="sort-btn dashboard-meta-edit-btn" data-album="'+esc(album.name)+'">수정</button>'+
+        '</div></td>';
+        categoryCellHtml = '<td>'+esc(album.category)+'</td>';
+      }
+
+      var album0 = r.members[0];
+
+      var mainRow = '<tr class="row-main'+(last===0?' zero-row':'')+'" data-key="'+rowKey+'">'+
+        '<td class="name-cell"><div class="name-wrap">'+
+          (hasMembers ? '<span class="chevron'+(state.expanded.has(r.key)?' open':'')+'">▸</span>' : '<span class="chevron"></span>')+
+          esc(r.name)+
+          (hasMembers ? '<span style="color:var(--text-faint);font-size:11px;">('+r.members.length+')</span>' : '')+
+          (!hasMembers && multiDist ? '<span class="dist-badge">'+esc(album0.distributor)+'</span>' : '')+
+        '</div></td>'+
+        '<td>'+fmtWon(last)+'</td>'+
+        '<td class="delta '+(delta==null?'':(delta>=0?'up':'down'))+'">'+(delta==null?'–':fmtPct(delta))+'</td>'+
+        '<td'+(total===0?' class="zero-value"':'')+'>'+fmtWon(total)+'</td>'+
+        '<td>'+share.toFixed(1)+'%<span class="share-bar"><span style="width:'+Math.min(100,share)+'%"></span></span></td>'+
+        groupCellHtml+
+        categoryCellHtml+
+      '</tr>';
+
+      var memberRows = '';
+      if (hasMembers && state.expanded.has(r.key)){
+        memberRows = r.members
+          .slice()
+          .sort(cmp)
+          .map(function(m){
+            var mLast = m.monthly[lastM]||0;
+            var mTotal = periodTotalOf(m);
+            return '<tr class="member-row'+(mLast===0?' zero-row':'')+'"><td class="name-cell">'+esc(m.name)+(multiDist?'<span class="dist-badge">'+esc(m.distributor)+'</span>':'')+'</td>'+
+              '<td>'+fmtWon(mLast)+'</td><td>–</td>'+
+              '<td'+(mTotal===0?' class="zero-value"':'')+'>'+fmtWon(mTotal)+'</td><td>–</td></tr>';
+          }).join('');
+      }
+      return mainRow + memberRows;
+    }).join('');
+
+    var colCount = showGroupCol ? 7 : 5;
+    var filterText = getFilterSummaryText();
+    var arrow = state.sortDir === 'asc' ? ' ▲' : ' ▼';
+
+    var rangeHtml = '<div class="range-picker">'+
+      '<span class="hint">기간:</span>'+
+      '<input type="month" class="range-input" id="periodStart" value="'+esc(state.months[range.startIdx])+'" min="'+esc(state.months[0])+'" max="'+esc(state.months[state.months.length-1])+'" />'+
+      '<span class="hint">~</span>'+
+      '<input type="month" class="range-input" id="periodEnd" value="'+esc(state.months[range.endIdx])+'" min="'+esc(state.months[0])+'" max="'+esc(state.months[state.months.length-1])+'" />'+
+      ((state.periodRange.start || state.periodRange.end) ? '<button type="button" class="sort-btn" id="periodResetBtn">초기화</button>' : '')+
+    '</div>';
+
+    return ''+
+      '<div class="panel-head"><h2>전체 '+unitLabel+' 리스트</h2>'+
+        (filterText ? '<span class="hint">'+filterText+'</span>' : '')+
+        '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">'+
+          rangeHtml+
+          '<div class="sort-row">'+
+            '<button class="sort-btn'+(state.sortBy==='last'?' active':'')+'" data-sort="last">'+monthShort(lastM)+' 매출'+(state.sortBy==='last'?arrow:'')+'</button>'+
+            '<button class="sort-btn'+(state.sortBy==='total'?' active':'')+'" data-sort="total">기간 합계'+(state.sortBy==='total'?arrow:'')+'</button>'+
+          '</div>'+
+        '</div>'+
+      '</div>'+
+      '<div class="table-scroll">'+
+        '<table class="data-table">'+
+          '<thead><tr><th>이름</th><th>'+monthShort(lastM)+'</th><th>전월대비</th><th>기간 합계('+monthShort(state.months[range.startIdx])+'~'+monthShort(state.months[range.endIdx])+')</th><th>비중</th>'+(showGroupCol?'<th>그룹</th><th>카테고리</th>':'')+'</tr></thead>'+
+          '<tbody>'+(bodyHtml || '<tr><td colspan="'+colCount+'" class="empty-msg">검색 결과가 없어요. 다른 키워드로 찾아보세요.</td></tr>')+'</tbody>'+
+        '</table>'+
+      '</div>';
+  }
+
+  function refreshTablePanel(){
+    var panel = document.getElementById('tablePanel');
+    if (!panel) return;
+    var months = state.months;
+    var activeIdx = getActiveMonthIdx();
+    var lastM = months[activeIdx];
+    var prevM = activeIdx > 0 ? months[activeIdx-1] : null;
+    var rows = buildRows();
+    var q = state.search.trim().toLocaleLowerCase();
+    var filtered = !q ? rows : rows.filter(function(r){
+      if (r.name.toLocaleLowerCase().indexOf(q) !== -1) return true;
+      return r.members.some(function(m){ return m.name.toLocaleLowerCase().indexOf(q) !== -1; });
+    });
+    var unitLabel = state.viewMode === 'group' ? '그룹' : (state.viewMode === 'category' ? '카테고리' : '앨범');
+    panel.innerHTML = tableHtmlInner(filtered, lastM, prevM, unitLabel);
+    bindTableEvents(filtered);
+  }
+
+  function getAllGroupNames(){
+    var set = {};
+    state.albums.forEach(function(a){ set[a.group] = true; });
+    Object.keys(state.groupMapping || {}).forEach(function(name){ set[state.groupMapping[name]] = true; });
+    delete set[undefined]; delete set[''];
+    return Object.keys(set).sort(function(a,b){ return a.localeCompare(b,'ko'); });
+  }
+
+  function getAllDistributorNames(){
+    var set = {};
+    state.albums.forEach(function(a){ set[a.distributor] = true; });
+    return Object.keys(set).sort(function(a,b){ return a.localeCompare(b,'ko'); });
+  }
+
+  function getAllCategoryNames(){
+    var set = {};
+    state.albums.forEach(function(a){ set[a.category] = true; });
+    Object.keys(state.categoryMapping || {}).forEach(function(name){ set[state.categoryMapping[name]] = true; });
+    delete set[undefined]; delete set[''];
+    var names = Object.keys(set);
+    names.sort(function(a,b){
+      var oa = state.categoryOrder[a], ob = state.categoryOrder[b];
+      if (oa != null && ob != null) return oa - ob;
+      if (oa != null) return -1;
+      if (ob != null) return 1;
+      return a.localeCompare(b,'ko');
+    });
+    var unassignedIdx = names.indexOf('미분류');
+    if (unassignedIdx !== -1){ names.splice(unassignedIdx,1); names.push('미분류'); }
+    return names;
+  }
+
+  function typeLabel(t){
+    if (t === 'group') return '그룹';
+    if (t === 'distributor') return '유통사';
+    if (t === 'category') return '카테고리';
+    return '앨범';
+  }
+
+  function getPeriodRangeIdx(){
+    var months = state.months;
+    var startIdx = 0;
+    var endIdx = getActiveMonthIdx();
+    if (state.periodRange.start){
+      var si = months.indexOf(state.periodRange.start);
+      if (si !== -1) startIdx = si;
+    }
+    if (state.periodRange.end){
+      var ei = months.indexOf(state.periodRange.end);
+      if (ei !== -1) endIdx = ei;
+    }
+    if (startIdx > endIdx){ var t = startIdx; startIdx = endIdx; endIdx = t; }
+    return { startIdx: startIdx, endIdx: endIdx };
+  }
+
+  function periodTotal(r){
+    var range = getPeriodRangeIdx();
+    var s = 0;
+    for (var i=range.startIdx;i<=range.endIdx;i++) s += (r.monthly[state.months[i]]||0);
+    return s;
+  }
+  function periodTotalOf(album){
+    var range = getPeriodRangeIdx();
+    var s = 0;
+    for (var i=range.startIdx;i<=range.endIdx;i++) s += (album.monthly[state.months[i]]||0);
+    return s;
+  }
+
+  /**
+   * releaseOverrides의 한 항목을 항상 {month, date} 형태로 정규화합니다.
+   * 백엔드가 재배포 전이라 문자열(예전 형태)을 돌려주는 경우에도 깨지지 않게 방어합니다.
+   */
+  function normalizeOverrideEntry(ov){
+    if (ov == null) return null;
+    if (typeof ov === 'object') return ov;
+    var s = String(ov);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) return { month: s.slice(0,7), date: s };
+    if (/^\d{4}-\d{2}$/.test(s)) return { month: s, date: null };
+    return null;
+  }
+
+  // ---------- chart ----------
+  function getChartMonths(){
+    // 매출 추이 그래프는 실제 정산 데이터가 있는 달까지만 그려요. 발매 예정월은 차트를 늘리지 않아요.
+    return state.months.slice(0, state.lastIdx+1);
+  }
+
+  function computeReleaseMap(albums, months){
+    var map = {};
+    var monthIndex = {};
+    months.forEach(function(m, i){ monthIndex[m] = i; });
+
+    var existingNames = {};
+    albums.forEach(function(a){
+      existingNames[a.name] = true;
+      var releaseIdx = -1;
+      if (a.releaseMonth && monthIndex[a.releaseMonth] != null){
+        releaseIdx = monthIndex[a.releaseMonth];
+      } else {
+        for (var i=0;i<months.length;i++){
+          if ((a.monthly[months[i]]||0) > 0){ releaseIdx = i; break; }
+        }
+        if (releaseIdx === 0) releaseIdx = -1; // 추적 시작월은 휴리스틱만으로는 발매로 보지 않음
+      }
+      if (releaseIdx >= 0){
+        if (!map[releaseIdx]) map[releaseIdx] = [];
+        map[releaseIdx].push({ name: a.name, date: a.releaseDate || null });
+      }
+    });
+
+    // 정산 데이터가 아직 없는 음원도, 수동으로 등록한 발매월이 차트 기간 안에 있으면 표시
+    Object.keys(state.releaseOverrides || {}).forEach(function(name){
+      if (existingNames[name]) return; // 이미 위에서 실제 데이터로 처리됨
+      var ov = normalizeOverrideEntry(state.releaseOverrides[name]);
+      if (!ov) return;
+      var idx = monthIndex[ov.month];
+      if (idx == null) return; // 그 달이 아직 차트에 없으면(미래) 표시 불가 — 데이터 들어오면 자동으로 보여요
+      if (!map[idx]) map[idx] = [];
+      map[idx].push({ name: name + ' (정산 대기)', date: ov.date || null });
+    });
+
+    return map;
+  }
+
+  /**
+   * '신규 발매'와는 다른 개념: 이미 있던 곡(다른 유통사가 먼저 정산 중)인데
+   * 새로운 유통사가 그 달부터 처음 정산을 시작한 경우를 잡아냅니다.
+   * 매출이 늘어난 게 새 곡 때문인지, 유통사가 추가돼서인지 구분하는 용도예요.
+   */
+  function computeNewSettlementMap(albums, months){
+    var byName = {};
+    albums.forEach(function(a){
+      if (!byName[a.name]) byName[a.name] = [];
+      byName[a.name].push(a);
+    });
+    var map = {}; // monthIdx -> [{name, distributor}]
+    Object.keys(byName).forEach(function(name){
+      var variants = byName[name];
+      if (variants.length < 2) return; // 유통사가 하나뿐이면 해당 없음
+      var firsts = variants.map(function(a){
+        var idx = -1;
+        for (var i=0;i<months.length;i++){
+          if ((a.monthly[months[i]]||0) > 0){ idx = i; break; }
+        }
+        return { album: a, idx: idx };
+      }).filter(function(f){ return f.idx >= 0; });
+      if (firsts.length < 2) return;
+      firsts.sort(function(x,y){ return x.idx - y.idx; });
+      for (var k=1;k<firsts.length;k++){
+        var idx = firsts[k].idx;
+        if (idx <= 0) continue; // 추적 시작월은 판단 보류
+        if (!map[idx]) map[idx] = [];
+        map[idx].push({ name: firsts[k].album.name, distributor: firsts[k].album.distributor });
+      }
+    });
+    return map;
+  }
+
+  function drawChart(){
+    var ctx = document.getElementById('trendChart');
+    if (!ctx) return;
+    if (!window.Chart){
+      ctx.parentElement.innerHTML = '<div class="empty-msg">차트 라이브러리를 불러오지 못했어요. 새로고침해보세요.</div>';
+      return;
+    }
+    var displayMonths = getChartMonths();
+    var albumsForChart = getFilteredAlbumsForChart();
+    var series = displayMonths.map(function(m){
+      var s=0; albumsForChart.forEach(function(a){ s += (a.monthly[m]||0); });
+      return s;
+    });
+    var maxVal = Math.max.apply(null, series.concat([1]));
+    var peakIdx = series.indexOf(maxVal);
+    var selIdx = state.selectedMonthIdx;
+    var releaseMap = computeReleaseMap(albumsForChart, displayMonths);
+    var settlementMap = computeNewSettlementMap(albumsForChart, displayMonths);
+
+    if (chartInstance) chartInstance.destroy();
+    var gradient = ctx.getContext('2d').createLinearGradient(0,0,0,268);
+    gradient.addColorStop(0, 'rgba(45,212,191,0.35)');
+    gradient.addColorStop(1, 'rgba(45,212,191,0)');
+
+    var releaseMarkerPlugin = {
+      id: 'releaseMarkers',
+      afterDraw: function(chart){
+        var xScale = chart.scales.x;
+        if (!xScale) return;
+        var c = chart.ctx;
+        var releaseY = chart.height - 9;
+        var settlementY = chart.height - 22;
+        Object.keys(releaseMap).forEach(function(key){
+          var idx = parseInt(key, 10);
+          var names = releaseMap[idx];
+          var count = names.length;
+          var x = xScale.getPixelForValue(idx);
+          var r = count > 1 ? 6 : 4;
+          c.save();
+          c.beginPath();
+          c.fillStyle = count > 1 ? '#f5a623' : '#2dd4bf';
+          c.arc(x, releaseY, r, 0, Math.PI*2);
+          c.fill();
+          if (count > 1){
+            c.fillStyle = '#0a0d12';
+            c.font = '700 9px JetBrains Mono, monospace';
+            c.textAlign = 'center';
+            c.textBaseline = 'middle';
+            c.fillText(String(count), x, releaseY + 0.5);
+          }
+          c.restore();
+        });
+        Object.keys(settlementMap).forEach(function(key){
+          var idx = parseInt(key, 10);
+          var items = settlementMap[idx];
+          var count = items.length;
+          var x = xScale.getPixelForValue(idx);
+          var size = count > 1 ? 7 : 5;
+          c.save();
+          c.fillStyle = '#a78bfa';
+          c.beginPath();
+          c.roundRect ? c.roundRect(x-size/2, settlementY-size/2, size, size, 2) : c.rect(x-size/2, settlementY-size/2, size, size);
+          c.fill();
+          if (count > 1){
+            c.fillStyle = '#1a1530';
+            c.font = '700 9px JetBrains Mono, monospace';
+            c.textAlign = 'center';
+            c.textBaseline = 'middle';
+            c.fillText(String(count), x, settlementY + 0.5);
+          }
+          c.restore();
+        });
+      }
+    };
+
+    chartInstance = new Chart(ctx, {
+      type: 'line',
+      plugins: [releaseMarkerPlugin],
+      data: {
+        labels: displayMonths.map(monthShort),
+        datasets: [{
+          data: series,
+          borderColor: '#2dd4bf',
+          backgroundColor: gradient,
+          fill: true,
+          tension: 0.35,
+          borderWidth: 2,
+          pointRadius: series.map(function(v,i){
+            if (selIdx != null && i===selIdx) return 7;
+            return i===peakIdx ? 5 : 0;
+          }),
+          pointHoverRadius: 7,
+          pointBackgroundColor: series.map(function(v,i){
+            if (selIdx != null && i===selIdx) return '#2dd4bf';
+            return i===peakIdx ? '#f5a623' : '#2dd4bf';
+          }),
+          pointBorderColor: series.map(function(v,i){ return (selIdx != null && i===selIdx) ? '#ffffff' : 'transparent'; }),
+          pointBorderWidth: series.map(function(v,i){ return (selIdx != null && i===selIdx) ? 2 : 0; }),
+        }]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        layout: { padding: { bottom: 28 } },
+        interaction: { mode: 'index', intersect: false },
+        onClick: function(evt, elements){
+          if (!elements || !elements.length) return;
+          var idx = elements[0].index;
+          if (idx == null || idx >= state.months.length) return; // 아직 실제 데이터 없는 미래 구간은 고정(pin) 대상 아님
+          state.selectedMonthIdx = (state.selectedMonthIdx === idx) ? null : idx;
+          render();
+        },
+        plugins: {
+          legend: { display: false },
+          tooltip: {
+            backgroundColor: '#181d27',
+            borderColor: '#232a36',
+            borderWidth: 1,
+            titleColor: '#8a93a3',
+            bodyColor: '#e8eaed',
+            bodyFont: { family: 'JetBrains Mono' },
+            callbacks: {
+              label: function(c){ return fmtWon(c.parsed.y); },
+              afterBody: function(items){
+                if (!items || !items.length) return [];
+                var lines = [];
+                var names = releaseMap[items[0].dataIndex];
+                if (names && names.length) lines.push('신규 발매 ' + names.length + '건');
+                var settled = settlementMap[items[0].dataIndex];
+                if (settled && settled.length) lines.push('신규 정산(유통사 추가) ' + settled.length + '건');
+                return lines;
+              }
+            }
+          }
+        },
+        scales: {
+          x: { grid: { color: 'rgba(35,42,54,0.6)' }, ticks: { color: '#5b6472', font:{ family:'JetBrains Mono', size:11 } } },
+          y: {
+            grid: { color: 'rgba(35,42,54,0.6)' },
+            ticks: {
+              color: '#5b6472', font:{ family:'JetBrains Mono', size:11 },
+              callback: function(v){ return fmtWonShort(v); }
+            }
+          }
+        }
+      }
+    });
+  }
+
+  // ---------- events ----------
+  function bindControlEvents(){
+    $('#viewToggle').addEventListener('click', function(e){
+      var b = e.target.closest('button'); if(!b) return;
+      state.viewMode = b.dataset.mode;
+      state.expanded.clear();
+      render();
+    });
+    $('#searchInput').addEventListener('input', function(e){
+      state.search = e.target.value;
+      refreshTablePanel();
+    });
+    var topNSeg = document.getElementById('topNSeg');
+    if (topNSeg) topNSeg.addEventListener('click', function(e){
+      var b = e.target.closest('button'); if(!b) return;
+      state.topN = parseInt(b.dataset.n, 10);
+      render();
+    });
+  }
+
+  function bindTableEvents(){
+    var sortRow = document.querySelector('#tablePanel .sort-row');
+    if (sortRow) sortRow.addEventListener('click', function(e){
+      var b = e.target.closest('button'); if(!b) return;
+      var key = b.dataset.sort;
+      if (state.sortBy === key) {
+        state.sortDir = (state.sortDir === 'asc') ? 'desc' : 'asc';
+      } else {
+        state.sortBy = key;
+        state.sortDir = 'desc';
+      }
+      refreshTablePanel();
+    });
+    var psi = document.getElementById('periodStart');
+    if (psi) psi.addEventListener('change', function(){
+      state.periodRange.start = psi.value || null;
+      refreshTablePanel();
+    });
+    attachMonthPicker(psi);
+    var pei = document.getElementById('periodEnd');
+    if (pei) pei.addEventListener('change', function(){
+      state.periodRange.end = pei.value || null;
+      refreshTablePanel();
+    });
+    attachMonthPicker(pei);
+    var prb = document.getElementById('periodResetBtn');
+    if (prb) prb.addEventListener('click', function(){
+      state.periodRange.start = null;
+      state.periodRange.end = null;
+      refreshTablePanel();
+    });
+    document.querySelectorAll('tr.row-main').forEach(function(tr){
+      tr.addEventListener('click', function(){
+        var key = tr.dataset.key;
+        if (state.expanded.has(key)) state.expanded.delete(key);
+        else state.expanded.add(key);
+        refreshTablePanel();
+      });
+    });
+    document.querySelectorAll('.dashboard-meta-edit-btn').forEach(function(btn){
+      btn.addEventListener('click', function(e){
+        e.stopPropagation();
+        openDashboardMetaModal(btn.dataset.album);
+      });
+    });
+  }
+
+  function applyGroupChange(albumName, groupName){
+    var url = getApiUrl();
+    var matches = state.albums.filter(function(a){ return a.name === albumName; });
+    if (!matches.length || !url) return;
+    if (matches.every(function(a){ return a.group === groupName; })) return;
+    var prevGroups = matches.map(function(a){ return a.group; });
+    matches.forEach(function(a){ a.group = groupName; });
+    render();
+    fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'setGroup', albumName: albumName, groupName: groupName })
+    })
+      .then(function(r){ return r.json(); })
+      .then(function(json){
+        if (!json.ok) throw new Error(json.error || '저장 실패');
+      })
+      .catch(function(err){
+        matches.forEach(function(a, i){ a.group = prevGroups[i]; });
+        render();
+        alert('그룹 변경을 저장하지 못했어요: ' + err.message);
+      });
+  }
+
+  function applyCategoryChange(albumName, categoryName){
+    var url = getApiUrl();
+    var matches = state.albums.filter(function(a){ return a.name === albumName; });
+    if (!matches.length || !url) return;
+    if (matches.every(function(a){ return a.category === categoryName; })) return;
+    var prevCats = matches.map(function(a){ return a.category; });
+    matches.forEach(function(a){ a.category = categoryName; });
+    render();
+    fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'setCategory', albumName: albumName, categoryName: categoryName })
+    })
+      .then(function(r){ return r.json(); })
+      .then(function(json){
+        if (!json.ok) throw new Error(json.error || '저장 실패');
+      })
+      .catch(function(err){
+        matches.forEach(function(a, i){ a.category = prevCats[i]; });
+        render();
+        alert('카테고리 변경을 저장하지 못했어요: ' + err.message);
+      });
+  }
+
+  function dashboardMetaModalBodyHtml(currentGroup, currentCategory){
+    var groupOptions = getAllGroupNames();
+    var categoryOptions = getAllCategoryNames();
+    return ''+
+      '<div class="invoice-step">'+
+        '<label class="invoice-label">그룹</label>'+
+        '<select class="group-select" id="dashboardMetaGroup" style="width:100%;max-width:none;">'+
+          groupOptions.map(function(g){ return '<option value="'+esc(g)+'"'+(g===currentGroup?' selected':'')+'>'+esc(g)+'</option>'; }).join('')+
+          '<option value="__new__">+ 새 그룹...</option>'+
+        '</select>'+
+      '</div>'+
+      '<div class="invoice-step">'+
+        '<label class="invoice-label">카테고리</label>'+
+        '<select class="category-select" id="dashboardMetaCategory" style="width:100%;max-width:none;">'+
+          categoryOptions.map(function(c){ return '<option value="'+esc(c)+'"'+(c===currentCategory?' selected':'')+'>'+esc(c)+'</option>'; }).join('')+
+          '<option value="__new__">+ 새 카테고리...</option>'+
+        '</select>'+
+      '</div>';
+  }
+
+  function openDashboardMetaModal(albumName){
+    var album = state.albums.find(function(a){ return a.name === albumName; });
+    if (!album) return;
+    document.getElementById('dashboardMetaModalTitle').textContent = albumName + ' - 그룹/카테고리 수정';
+    document.getElementById('dashboardMetaModalBody').innerHTML = dashboardMetaModalBodyHtml(album.group, album.category);
+    document.getElementById('dashboardMetaModalBody').dataset.album = albumName;
+    bindDashboardMetaSelectEvents();
+    document.getElementById('dashboardMetaOverlay').classList.remove('hidden');
+  }
+
+  function closeDashboardMetaModal(){
+    var overlay = document.getElementById('dashboardMetaOverlay');
+    if (overlay) overlay.classList.add('hidden');
+  }
+
+  function bindDashboardMetaSelectEvents(){
+    var groupSel = document.getElementById('dashboardMetaGroup');
+    if (groupSel) groupSel.addEventListener('change', function(){
+      if (groupSel.value !== '__new__') return;
+      var typed = prompt('새 그룹 이름을 입력하세요', '');
+      if (typed && typed.trim()){
+        var opt = document.createElement('option');
+        opt.value = typed.trim(); opt.textContent = typed.trim();
+        groupSel.insertBefore(opt, groupSel.lastElementChild);
+        opt.selected = true;
+      } else {
+        groupSel.value = '';
+      }
+    });
+    var catSel = document.getElementById('dashboardMetaCategory');
+    if (catSel) catSel.addEventListener('change', function(){
+      if (catSel.value !== '__new__') return;
+      var typed = prompt('새 카테고리 이름을 입력하세요', '');
+      if (typed && typed.trim()){
+        var opt = document.createElement('option');
+        opt.value = typed.trim(); opt.textContent = typed.trim();
+        catSel.insertBefore(opt, catSel.lastElementChild);
+        opt.selected = true;
+      } else {
+        catSel.value = '';
+      }
+    });
+  }
+
+  function saveDashboardMetaModal(){
+    var albumName = document.getElementById('dashboardMetaModalBody').dataset.album;
+    if (!albumName) return;
+    var group = document.getElementById('dashboardMetaGroup').value;
+    var category = document.getElementById('dashboardMetaCategory').value;
+    closeDashboardMetaModal();
+    if (group) applyGroupChange(albumName, group);
+    if (category) applyCategoryChange(albumName, category);
+  }
+
+  // ---------- settings modal ----------
+  function openSettings(msg){
+    $('#overlay').classList.remove('hidden');
+    $('#urlInput').value = getApiUrl();
+    $('#urlErr').style.display = msg ? 'block' : 'none';
+    $('#urlErr').textContent = msg || '';
+    $('#seedStatus').textContent = '';
+    $('#categoryOrderStatus').textContent = '';
+    state.categoryOrderDraft = getAllCategoryNames();
+    renderCategoryOrderList();
+  }
+  function closeSettings(){ $('#overlay').classList.add('hidden'); }
+
+  function renderCategoryOrderList(){
+    var el = document.getElementById('categoryOrderList');
+    if (!el) return;
+    var draft = state.categoryOrderDraft || [];
+    el.innerHTML = draft.length ? draft.map(function(name, idx){
+      return '<div class="cat-order-row">'+
+        '<span class="cat-order-name">'+esc(name)+'</span>'+
+        '<div class="cat-order-btns">'+
+          '<button type="button" class="cat-move-btn" data-idx="'+idx+'" data-dir="up"'+(idx===0?' disabled':'')+'>▲</button>'+
+          '<button type="button" class="cat-move-btn" data-idx="'+idx+'" data-dir="down"'+(idx===draft.length-1?' disabled':'')+'>▼</button>'+
+        '</div>'+
+      '</div>';
+    }).join('') : '<div class="empty-msg">아직 카테고리가 없어요. 개별 앨범별 보기 표에서 먼저 지정해보세요.</div>';
+
+    document.querySelectorAll('.cat-move-btn').forEach(function(btn){
+      btn.addEventListener('click', function(){
+        var idx = parseInt(btn.dataset.idx, 10);
+        var dir = btn.dataset.dir;
+        var arr = state.categoryOrderDraft;
+        var swapWith = dir === 'up' ? idx - 1 : idx + 1;
+        if (swapWith < 0 || swapWith >= arr.length) return;
+        var tmp = arr[idx]; arr[idx] = arr[swapWith]; arr[swapWith] = tmp;
+        renderCategoryOrderList();
+      });
+    });
+  }
+
+  $('#settingsBtn').addEventListener('click', function(){ openSettings(); });
+  $('#cancelBtn').addEventListener('click', closeSettings);
+  $('#refreshBtn').addEventListener('click', loadData);
+  $('#bepLinkCloseBtn').addEventListener('click', closeBepLinkModal);
+  $('#bepLinkOverlay').addEventListener('click', function(e){
+    if (e.target.id === 'bepLinkOverlay') closeBepLinkModal();
+  });
+  $('#bepEditCloseBtn').addEventListener('click', closeBepEditModal);
+  $('#bepEditSaveBtn').addEventListener('click', saveBepEditModal);
+  $('#bepEditOverlay').addEventListener('click', function(e){
+    if (e.target.id === 'bepEditOverlay') closeBepEditModal();
+  });
+  $('#scheduleModalCloseBtn').addEventListener('click', closeScheduleModal);
+  $('#scheduleModalSaveBtn').addEventListener('click', saveScheduleModal);
+  $('#scheduleModalOverlay').addEventListener('click', function(e){
+    if (e.target.id === 'scheduleModalOverlay') closeScheduleModal();
+  });
+  $('#dashboardMetaCloseBtn').addEventListener('click', closeDashboardMetaModal);
+  $('#dashboardMetaSaveBtn').addEventListener('click', saveDashboardMetaModal);
+  $('#dashboardMetaOverlay').addEventListener('click', function(e){
+    if (e.target.id === 'dashboardMetaOverlay') closeDashboardMetaModal();
+  });
+  $('#saveUrlBtn').addEventListener('click', function(){
+    var v = $('#urlInput').value.trim();
+    if (!v){ $('#urlErr').style.display='block'; $('#urlErr').textContent='URL을 입력해주세요.'; return; }
+    setApiUrl(v);
+    closeSettings();
+    loadData();
+  });
+  $('#seedBtn').addEventListener('click', function(){
+    var url = getApiUrl();
+    if (!url){ $('#seedStatus').textContent = '먼저 URL을 연결해주세요.'; return; }
+    var btn = $('#seedBtn');
+    btn.disabled = true;
+    $('#seedStatus').textContent = '저장 중…';
+    fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'seedAll' })
+    })
+      .then(function(r){ return r.json(); })
+      .then(function(json){
+        if (!json.ok) throw new Error(json.error || '저장 실패');
+        $('#seedStatus').textContent = json.added + '개 앨범의 그룹을 새로 저장했어요.';
+        loadData();
+      })
+      .catch(function(err){
+        $('#seedStatus').textContent = '실패: ' + err.message;
+      })
+      .finally(function(){ btn.disabled = false; });
+  });
+
+  $('#categoryOrderSaveBtn').addEventListener('click', function(){
+    var url = getApiUrl();
+    if (!url){ $('#categoryOrderStatus').textContent = '먼저 URL을 연결해주세요.'; return; }
+    if (!state.categoryOrderDraft || !state.categoryOrderDraft.length){
+      $('#categoryOrderStatus').textContent = '저장할 카테고리가 없어요.';
+      return;
+    }
+    var btn = $('#categoryOrderSaveBtn');
+    btn.disabled = true;
+    $('#categoryOrderStatus').textContent = '저장 중…';
+    fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'setCategoryOrder', order: state.categoryOrderDraft })
+    })
+      .then(function(r){ return r.json(); })
+      .then(function(json){
+        if (!json.ok) throw new Error(json.error || '저장 실패');
+        $('#categoryOrderStatus').textContent = '순서를 저장했어요.';
+        loadData();
+      })
+      .catch(function(err){
+        $('#categoryOrderStatus').textContent = '실패: ' + err.message;
+      })
+      .finally(function(){ btn.disabled = false; });
+  });
+
+  // ---------- 정산서 등록 탭 ----------
+  function invoiceTabHtml(){
+    var inv = state.invoice;
+
+    var html = '<div class="panel">'+
+      '<div class="panel-head"><h2>정산서 등록</h2><span class="hint">유통사별 정산서를 시트(데이터 2)에 반영해요</span>'+
+        '<button type="button" class="sort-btn" id="invoiceRefreshBtn" style="margin-left:auto;">↻ 새로고침</button>'+
+      '</div>'+
+      '<div class="invoice-step">'+
+        '<label class="invoice-label">유통사명</label>'+
+        '<input type="text" class="search-input" id="invDistributor" placeholder="예: VOSTOK, 신규유통사명" value="'+esc(inv.distributor)+'" style="width:240px;" />'+
+      '</div>'+
+      '<div class="mode-seg" id="invModeSeg" style="margin-bottom:18px;">'+
+        '<button data-mode="file" class="'+(inv.mode==='file'?'active':'')+'">파일 업로드 / 붙여넣기</button>'+
+        '<button data-mode="manual" class="'+(inv.mode==='manual'?'active':'')+'">직접 입력</button>'+
+      '</div>'+
+      (inv.mode === 'file' ? fileSectionHtml() : manualSectionHtml());
+
+    if (inv.status) html += '<div class="invoice-status">'+esc(inv.status)+'</div>';
+    html += '</div>';
+    return html;
+  }
+
+  function fileSectionHtml(){
+    var inv = state.invoice;
+    var hasFile = inv.headers.length > 0;
+    var html = ''+
+      '<div class="invoice-step">'+
+        '<label class="invoice-label">정산서 파일 (xlsx, xls, csv)</label>'+
+        '<div class="dropzone" id="invDropzone">'+
+          '<input type="file" id="invFile" accept=".xlsx,.xls,.csv" />'+
+          '<p class="dropzone-hint">파일을 여기로 끌어다 놓거나 클릭해서 선택하세요'+(inv.fileName?' · 현재: '+esc(inv.fileName):'')+'</p>'+
+        '</div>'+
+      '</div>'+
+      '<div class="invoice-step">'+
+        '<label class="invoice-label">또는 엑셀에서 표를 복사해서 붙여넣기 (Ctrl+V)</label>'+
+        '<textarea id="invPasteArea" class="invoice-paste-area" placeholder="엑셀에서 셀 범위를 복사한 다음 여기를 클릭하고 붙여넣으세요"></textarea>'+
+      '</div>';
+    if (inv.vostokParsed) html += vostokPreviewHtml();
+    else if (hasFile) html += invoiceMappingHtml();
+    return html;
+  }
+
+  function invoiceMappingHtml(){
+    var inv = state.invoice;
+    var colsHtml = inv.headers.map(function(h, idx){
+      var role = (idx === inv.nameColIdx) ? 'name' : (inv.monthMap[idx] ? 'month' : 'ignore');
+      var monthVal = inv.monthMap[idx] || '';
+      return ''+
+        '<div class="invoice-col-card">'+
+          '<div class="invoice-col-header" title="'+esc(String(h==null?'':h))+'">'+esc(String(h==null||h===''?'(빈 헤더)':h))+'</div>'+
+          '<select class="invoice-role-select" data-col="'+idx+'">'+
+            '<option value="ignore"'+(role==='ignore'?' selected':'')+'>무시</option>'+
+            '<option value="name"'+(role==='name'?' selected':'')+'>앨범명</option>'+
+            '<option value="month"'+(role==='month'?' selected':'')+'>월 매출</option>'+
+          '</select>'+
+          (role==='month' ? '<input type="month" class="invoice-month-input" data-col="'+idx+'" value="'+esc(monthVal)+'" />' : '')+
+        '</div>';
+    }).join('');
+
+    var monthCount = Object.keys(inv.monthMap).filter(function(k){ return inv.monthMap[k]; }).length;
+
+    var existingNamesSet = {};
+    state.albums.forEach(function(a){ existingNamesSet[a.name] = true; });
+
+    var matchSummaryHtml = '';
+    if (inv.nameColIdx != null){
+      var stats = { exact: 0, fuzzy: 0, fresh: 0, empty: 0 };
+      inv.dataRows.forEach(function(row){
+        var nm = String(row[inv.nameColIdx]||'').trim();
+        if (!nm){ stats.empty++; return; }
+        if (existingNamesSet[nm]) stats.exact++;
+        else if (suggestAlbumMatches(nm, 1).length) stats.fuzzy++;
+        else stats.fresh++;
+      });
+      matchSummaryHtml = '<div class="invoice-match-summary">'+
+        '<span style="color:var(--teal);">✓ 기존 음원 '+stats.exact+'건</span>'+
+        '<span style="color:var(--amber);">~ 비슷한 이름 '+stats.fuzzy+'건 (오타 가능성, 확인해주세요)</span>'+
+        '<span style="color:var(--text-faint);">+ 신규 '+stats.fresh+'건</span>'+
+      '</div>';
+    }
+
+    var previewRows = inv.dataRows.slice(0, 5);
+    var previewHtml = previewRows.map(function(row){
+      var cells = inv.headers.map(function(h, idx){ return '<td>'+esc(String(row[idx]==null?'':row[idx]))+'</td>'; }).join('');
+      var matchCell = '';
+      if (inv.nameColIdx != null){
+        var nm = String(row[inv.nameColIdx]||'').trim();
+        if (!nm){
+          matchCell = '<td></td>';
+        } else if (existingNamesSet[nm]){
+          matchCell = '<td><span style="color:var(--teal);font-size:11px;">✓ 기존 음원</span></td>';
+        } else {
+          var sugg = suggestAlbumMatches(nm, 1);
+          matchCell = sugg.length
+            ? '<td><span style="color:var(--amber);font-size:11px;">~ '+esc(sugg[0].name)+'?</span></td>'
+            : '<td><span style="color:var(--text-faint);font-size:11px;">신규</span></td>';
+        }
+      }
+      return '<tr>'+cells+matchCell+'</tr>';
+    }).join('');
+
+    return ''+
+      '<div class="invoice-mapping">'+
+        '<p class="invoice-hint">각 컬럼이 무엇인지 지정해주세요. 앨범명 컬럼 1개, 월 매출 컬럼은 여러 개 지정할 수 있어요. 월 매출로 지정하면 옆에 해당 월을 골라주세요.</p>'+
+        '<div class="invoice-col-grid">'+colsHtml+'</div>'+
+        matchSummaryHtml+
+        '<div class="invoice-preview-title">미리보기 (상위 5행, 맨 끝 칸은 음원 매칭 결과)</div>'+
+        '<div class="table-scroll"><table class="data-table"><tbody>'+previewHtml+'</tbody></table></div>'+
+        '<div style="margin-top:14px;">'+
+          '<button type="button" class="btn btn-primary" id="invSubmitBtn">시트에 반영하기 ('+inv.dataRows.length+'행, 월 '+monthCount+'개)</button>'+
+        '</div>'+
+      '</div>';
+  }
+
+  function manualSectionHtml(){
+    var inv = state.invoice;
+    var albumNames = {};
+    state.albums.forEach(function(a){ albumNames[a.name] = true; });
+    var datalistHtml = '<datalist id="albumDatalist">'+
+      Object.keys(albumNames).sort(function(a,b){return a.localeCompare(b,'ko');}).map(function(n){
+        return '<option value="'+esc(n)+'"></option>';
+      }).join('')+
+    '</datalist>';
+
+    var rowsHtml = inv.manualRows.map(function(r, idx){
+      var matched = !!albumNames[r.name];
+      return '<tr>'+
+        '<td>'+esc(r.month)+'</td>'+
+        '<td class="name-cell">'+esc(r.name)+'</td>'+
+        '<td>'+fmtWon(r.amount)+'</td>'+
+        '<td>'+(matched ? '<span style="color:var(--teal);font-size:11px;">✓ 기존 음원</span>' : '<span style="color:var(--amber);font-size:11px;">신규</span>')+'</td>'+
+        '<td><button type="button" class="manual-del-btn" data-idx="'+idx+'">삭제</button></td>'+
+      '</tr>';
+    }).join('');
+
+    return ''+
+      datalistHtml+
+      '<div class="manual-row-inputs">'+
+        '<div class="manual-field"><label>정산월</label><input type="month" class="range-input" id="manualMonth" /></div>'+
+        '<div class="manual-field"><label>앨범명 (기존 목록 자동완성)</label><input type="text" class="search-input" id="manualName" list="albumDatalist" placeholder="앨범명 입력" style="width:220px;" /></div>'+
+        '<div class="manual-field"><label>정산액</label><input type="text" class="range-input" id="manualAmount" placeholder="0" style="width:120px;" /></div>'+
+        '<button type="button" class="btn btn-ghost" style="border:1px solid var(--border);" id="manualAddBtn">+ 추가</button>'+
+      '</div>'+
+      (rowsHtml
+        ? '<div class="table-scroll"><table class="data-table"><thead><tr><th>정산월</th><th>앨범명</th><th>정산액</th><th>매칭</th><th></th></tr></thead><tbody>'+rowsHtml+'</tbody></table></div>'
+        : '<div class="empty-msg">추가된 항목이 없어요.</div>')+
+      '<div style="margin-top:14px;">'+
+        '<button type="button" class="btn btn-primary" id="invManualSubmitBtn">시트에 반영하기 ('+inv.manualRows.length+'건)</button>'+
+      '</div>';
+  }
+
+  function renderInvoiceTab(){
+    var el = document.getElementById('invoiceTab');
+    if (!el) return;
+    el.innerHTML = invoiceTabHtml();
+    bindInvoiceEvents();
+  }
+
+  function bindInvoiceEvents(){
+    var refreshBtn = document.getElementById('invoiceRefreshBtn');
+    if (refreshBtn) refreshBtn.addEventListener('click', loadData);
+    attachMonthPicker(document.getElementById('vostokMonthInput'));
+    var vostokSubmitBtn = document.getElementById('vostokSubmitBtn');
+    if (vostokSubmitBtn) vostokSubmitBtn.addEventListener('click', submitVostokInvoice);
+    var vostokCancelBtn = document.getElementById('vostokCancelBtn');
+    if (vostokCancelBtn) vostokCancelBtn.addEventListener('click', function(){
+      var parsed = state.invoice.lastParsed;
+      state.invoice.vostokParsed = null;
+      state.invoice.status = '';
+      if (parsed){
+        applyParsedAOA(parsed.sheets[parsed.sheetNames[0]] || [], state.invoice.fileName);
+      } else {
+        renderInvoiceTab();
+      }
+    });
+    var distInput = document.getElementById('invDistributor');
+    if (distInput) distInput.addEventListener('input', function(){
+      state.invoice.distributor = distInput.value; // 타이핑 중엔 다시 그리지 않음 (한글 입력 보존)
+    });
+
+    var modeSeg = document.getElementById('invModeSeg');
+    if (modeSeg) modeSeg.addEventListener('click', function(e){
+      var b = e.target.closest('button'); if (!b) return;
+      state.invoice.mode = b.dataset.mode;
+      state.invoice.status = '';
+      renderInvoiceTab();
+    });
+
+    // ---- 파일 업로드 / 드래그앤드롭 ----
+    var dropzone = document.getElementById('invDropzone');
+    var fileInput = document.getElementById('invFile');
+    if (fileInput) fileInput.addEventListener('change', function(e){
+      var file = e.target.files && e.target.files[0];
+      if (file) handleInvoiceFile(file);
+    });
+    if (dropzone){
+      dropzone.addEventListener('click', function(e){
+        if (e.target !== fileInput) fileInput.click();
+      });
+      dropzone.addEventListener('dragover', function(e){ e.preventDefault(); dropzone.classList.add('drag-over'); });
+      dropzone.addEventListener('dragleave', function(){ dropzone.classList.remove('drag-over'); });
+      dropzone.addEventListener('drop', function(e){
+        e.preventDefault();
+        dropzone.classList.remove('drag-over');
+        var file = e.dataTransfer.files && e.dataTransfer.files[0];
+        if (file) handleInvoiceFile(file);
+      });
+    }
+
+    // ---- 엑셀 붙여넣기 ----
+    var pasteArea = document.getElementById('invPasteArea');
+    if (pasteArea) pasteArea.addEventListener('paste', function(){
+      setTimeout(function(){
+        var text = pasteArea.value;
+        if (!text || !text.trim()) return;
+        try {
+          var aoa = parseTextToAOA(text);
+          applyParsedAOA(aoa, '붙여넣은 데이터');
+        } catch (err){
+          state.invoice.status = '붙여넣은 데이터를 읽지 못했어요: ' + err.message;
+          renderInvoiceTab();
+        }
+      }, 0);
+    });
+
+    document.querySelectorAll('.invoice-role-select').forEach(function(sel){
+      sel.addEventListener('change', function(){
+        var col = parseInt(sel.dataset.col, 10);
+        var role = sel.value;
+        if (role === 'name'){
+          state.invoice.nameColIdx = col;
+          delete state.invoice.monthMap[col];
+        } else if (role === 'month'){
+          if (state.invoice.nameColIdx === col) state.invoice.nameColIdx = null;
+          state.invoice.monthMap[col] = state.invoice.monthMap[col] || '';
+        } else {
+          if (state.invoice.nameColIdx === col) state.invoice.nameColIdx = null;
+          delete state.invoice.monthMap[col];
+        }
+        renderInvoiceTab();
+      });
+    });
+
+    document.querySelectorAll('.invoice-month-input').forEach(function(inp){
+      inp.addEventListener('change', function(){
+        var col = parseInt(inp.dataset.col, 10);
+        state.invoice.monthMap[col] = inp.value;
+      });
+      attachMonthPicker(inp);
+    });
+
+    var submitBtn = document.getElementById('invSubmitBtn');
+    if (submitBtn) submitBtn.addEventListener('click', submitInvoice);
+
+    // ---- 수동 입력 ----
+    attachMonthPicker(document.getElementById('manualMonth'));
+    var addBtn = document.getElementById('manualAddBtn');
+    if (addBtn) addBtn.addEventListener('click', function(){
+      var monthVal = document.getElementById('manualMonth').value;
+      var nameVal = document.getElementById('manualName').value.trim();
+      var amountRaw = document.getElementById('manualAmount').value;
+      if (!monthVal || !nameVal || amountRaw === ''){
+        state.invoice.status = '정산월, 앨범명, 정산액을 모두 입력해주세요.';
+        renderInvoiceTab();
+        return;
+      }
+      var amountNum = parseFloat(String(amountRaw).replace(/,/g,''));
+      if (isNaN(amountNum)) amountNum = 0;
+      state.invoice.manualRows.push({ month: monthVal, name: nameVal, amount: amountNum });
+      state.invoice.status = '';
+      renderInvoiceTab();
+    });
+
+    document.querySelectorAll('.manual-del-btn').forEach(function(btn){
+      btn.addEventListener('click', function(){
+        var idx = parseInt(btn.dataset.idx, 10);
+        state.invoice.manualRows.splice(idx, 1);
+        renderInvoiceTab();
+      });
+    });
+
+    var manualSubmitBtn = document.getElementById('invManualSubmitBtn');
+    if (manualSubmitBtn) manualSubmitBtn.addEventListener('click', submitManualInvoice);
+  }
+
+  function handleInvoiceFile(file){
+    state.invoice.fileName = file.name;
+    state.invoice.status = '파일을 읽는 중...';
+    state.invoice.vostokParsed = null;
+    renderInvoiceTab();
+    parseWorkbookSheets(file).then(function(parsed){
+      state.invoice.lastParsed = parsed;
+      var vostok = detectVostokAlbumDigital(parsed);
+      if (vostok){
+        state.invoice.vostokParsed = vostok;
+        if (!state.invoice.distributor) state.invoice.distributor = vostok.distributor;
+        state.invoice.status = '';
+        renderInvoiceTab();
+        return;
+      }
+      var aoa = parsed.sheets[parsed.sheetNames[0]] || [];
+      applyParsedAOA(aoa, file.name);
+    }).catch(function(err){
+      state.invoice.status = '파일을 읽지 못했어요: ' + err.message;
+      renderInvoiceTab();
+    });
+  }
+
+  function applyParsedAOA(aoa, sourceLabel){
+    if (!aoa.length) throw new Error('빈 데이터예요.');
+    var headers = aoa[0];
+    var dataRows = aoa.slice(1).filter(function(row){
+      return row.some(function(v){ return v !== '' && v != null; });
+    });
+    var nameColIdx = guessAlbumColIdx(headers);
+    var monthMap = {};
+    headers.forEach(function(h, idx){
+      if (idx === nameColIdx) return;
+      var key = guessMonthKey(h);
+      if (key) monthMap[idx] = key;
+    });
+    state.invoice.headers = headers;
+    state.invoice.dataRows = dataRows;
+    state.invoice.nameColIdx = nameColIdx;
+    state.invoice.monthMap = monthMap;
+    state.invoice.status = '';
+    if (!state.invoice.fileName) state.invoice.fileName = sourceLabel;
+    renderInvoiceTab();
+  }
+
+  /** 워크북의 모든 시트를 AOA로 파싱합니다. */
+  function parseWorkbookSheets(file){
+    return new Promise(function(resolve, reject){
+      if (!window.XLSX){ reject(new Error('파일 파싱 라이브러리를 불러오지 못했어요.')); return; }
+      var reader = new FileReader();
+      reader.onload = function(e){
+        try {
+          var wb = XLSX.read(e.target.result, { type: 'array', cellDates: true });
+          var sheets = {};
+          wb.SheetNames.forEach(function(name){
+            sheets[name] = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, raw: true, defval: '' });
+          });
+          resolve({ sheetNames: wb.SheetNames, sheets: sheets });
+        } catch (err){ reject(err); }
+      };
+      reader.onerror = function(){ reject(new Error('파일을 읽지 못했어요.')); };
+      reader.readAsArrayBuffer(file);
+    });
+  }
+
+  /** 'Album_Digital'/'Album Digital' 류의 시트명을 찾습니다. */
+  function findVostokAlbumDigitalSheet(sheetNames){
+    for (var i=0;i<sheetNames.length;i++){
+      if (/album[\s_-]?digital/i.test(sheetNames[i])) return sheetNames[i];
+    }
+    return null;
+  }
+
+  /** requiredTexts를 모두 포함하는 첫 행의 인덱스를 찾습니다 (헤더 행 위치가 달라져도 견고하게). */
+  function findHeaderRowIdx(aoa, requiredTexts, scanLimit){
+    scanLimit = Math.min(aoa.length, scanLimit || 25);
+    for (var i=0;i<scanLimit;i++){
+      var row = aoa[i] || [];
+      var cells = row.map(function(c){ return String(c==null?'':c); });
+      var ok = requiredTexts.every(function(t){
+        return cells.some(function(cell){ return cell.indexOf(t) !== -1; });
+      });
+      if (ok) return i;
+    }
+    return -1;
+  }
+
+  function findColIdxBy(headerRow, matchFn){
+    for (var i=0;i<headerRow.length;i++){
+      if (matchFn(String(headerRow[i]==null?'':headerRow[i]))) return i;
+    }
+    return -1;
+  }
+
+  /** Summary 시트에서 '2026년 4월 정산서' 같은 문구를 찾아 정산월을 추출합니다. */
+  function findSettlementMonthFromSummary(summaryAoa){
+    for (var i=0;i<summaryAoa.length;i++){
+      var row = summaryAoa[i] || [];
+      for (var j=0;j<row.length;j++){
+        var s = String(row[j]==null?'':row[j]);
+        var m = s.match(/(\d{4})\s*년\s*(\d{1,2})\s*월/);
+        if (m) return m[1] + '-' + (m[2].length<2?'0'+m[2]:m[2]);
+      }
+    }
+    return null;
+  }
+
+  /**
+   * VOSTOK 정산서의 'Album_Digital' 탭 형식을 자동 인식합니다.
+   * 인식 못하면 null을 반환해서 일반 컬럼매핑 흐름으로 넘어가게 합니다.
+   */
+  function detectVostokAlbumDigital(parsed){
+    var sheetName = findVostokAlbumDigitalSheet(parsed.sheetNames);
+    if (!sheetName) return null;
+    var aoa = parsed.sheets[sheetName];
+    var headerIdx = findHeaderRowIdx(aoa, ['발매일', '앨범명'], 25);
+    if (headerIdx === -1) return null;
+    var headerRow = aoa[headerIdx];
+    var nameIdx = findColIdxBy(headerRow, function(h){ return h.indexOf('앨범명') !== -1; });
+    var amountIdx = findColIdxBy(headerRow, function(h){ return h.indexOf('권리사') !== -1 && h.indexOf('정산액') !== -1; });
+    if (amountIdx === -1) amountIdx = findColIdxBy(headerRow, function(h){ return h.indexOf('정산액') !== -1 && h.indexOf('수수료') === -1; });
+    if (nameIdx === -1 || amountIdx === -1) return null;
+
+    var settlementMonth = null;
+    var summaryName = parsed.sheetNames.filter(function(n){ return /summary/i.test(n); })[0];
+    if (summaryName) settlementMonth = findSettlementMonthFromSummary(parsed.sheets[summaryName]);
+
+    var sums = {};
+    for (var i = headerIdx + 1; i < aoa.length; i++){
+      var row = aoa[i] || [];
+      var name = String(row[nameIdx]==null?'':row[nameIdx]).trim();
+      if (!name) continue; // TOTAL행 등 앨범명 없는 행은 건너뜀
+      var amount = parseFloat(row[amountIdx]);
+      if (isNaN(amount)) continue;
+      sums[name] = (sums[name] || 0) + amount;
+    }
+    var names = Object.keys(sums);
+    if (!names.length) return null;
+
+    return {
+      sheetName: sheetName,
+      settlementMonth: settlementMonth,
+      distributor: 'VOSTOK',
+      rows: names.map(function(n){ return { name: n, amount: Math.round(sums[n]) }; })
+    };
+  }
+
+  function vostokPreviewHtml(){
+    var vp = state.invoice.vostokParsed;
+    if (!vp) return '';
+    var total = vp.rows.reduce(function(s,r){ return s + r.amount; }, 0);
+    var existingNamesSet = {};
+    state.albums.forEach(function(a){ existingNamesSet[a.name] = true; });
+    var exactCount = vp.rows.filter(function(r){ return existingNamesSet[r.name]; }).length;
+    var matchSummaryHtml = '<div class="invoice-match-summary">'+
+      '<span style="color:var(--teal);">✓ 기존 음원 '+exactCount+'건</span>'+
+      '<span style="color:var(--text-faint);">+ 신규 '+(vp.rows.length-exactCount)+'건</span>'+
+    '</div>';
+    var previewRows = vp.rows.slice(0, 8).map(function(r){
+      var matchTag = existingNamesSet[r.name]
+        ? '<span style="color:var(--teal);font-size:11px;">✓ 기존</span>'
+        : '<span style="color:var(--text-faint);font-size:11px;">신규</span>';
+      return '<tr><td class="name-cell">'+esc(r.name)+'</td><td>'+fmtWon(r.amount)+'</td><td>'+matchTag+'</td></tr>';
+    }).join('');
+    return ''+
+      '<div class="invoice-mapping">'+
+        '<div class="invoice-match-summary">'+
+          '<span style="color:var(--teal);">✓ VOSTOK 정산서("'+esc(vp.sheetName)+'" 탭) 형식으로 자동 인식했어요</span>'+
+          '<span style="color:var(--text-muted);">음원 '+vp.rows.length+'건 · 합계 '+fmtWon(total)+'</span>'+
+        '</div>'+
+        matchSummaryHtml+
+        '<div class="manual-field" style="margin-bottom:14px;"><label>정산월</label><input type="text" class="range-input" id="vostokMonthInput" value="'+esc(vp.settlementMonth||'')+'" placeholder="YYYY-MM" /></div>'+
+        (vp.settlementMonth ? '' : '<p class="invoice-hint" style="color:var(--amber);">정산월을 자동으로 찾지 못했어요. 직접 입력해주세요.</p>')+
+        '<div class="invoice-preview-title">미리보기 (상위 8건, 전체 '+vp.rows.length+'건, 맨 끝 칸은 음원 매칭 결과)</div>'+
+        '<div class="table-scroll"><table class="data-table"><tbody>'+previewRows+'</tbody></table></div>'+
+        '<div style="margin-top:14px;display:flex;gap:8px;">'+
+          '<button type="button" class="btn btn-primary" id="vostokSubmitBtn">시트에 반영하기 ('+vp.rows.length+'건)</button>'+
+          '<button type="button" class="btn btn-ghost" style="border:1px solid var(--border);" id="vostokCancelBtn">취소하고 직접 매핑하기</button>'+
+        '</div>'+
+      '</div>';
+  }
+
+  function submitVostokInvoice(){
+    var vp = state.invoice.vostokParsed;
+    if (!vp) return;
+    var monthEl = document.getElementById('vostokMonthInput');
+    var month = monthEl ? (monthEl.dataset.rawValue || monthEl.value || '').trim() : (vp.settlementMonth || '');
+    if (!/^\d{4}-\d{2}$/.test(month)){ state.invoice.status = '정산월을 YYYY-MM 형식으로 입력해주세요.'; renderInvoiceTab(); return; }
+    var distributor = (document.getElementById('invDistributor').value || vp.distributor || '').trim();
+    if (!distributor){ state.invoice.status = '유통사명을 입력해주세요.'; renderInvoiceTab(); return; }
+    var url = getApiUrl();
+    if (!url){ state.invoice.status = '먼저 ⚙ 설정에서 Apps Script URL을 연결해주세요.'; renderInvoiceTab(); return; }
+
+    var rows = vp.rows.map(function(r){
+      var monthly = {}; monthly[month] = r.amount;
+      return { name: r.name, monthly: monthly };
+    });
+
+    state.invoice.status = '시트에 반영하는 중...';
+    renderInvoiceTab();
+    fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'addInvoiceRows', distributor: distributor, rows: rows })
+    })
+      .then(function(r){ return r.json(); })
+      .then(function(json){
+        if (!json.ok) throw new Error(json.error || '반영 실패');
+        state.invoice.status = '반영했어요. (수정 '+json.updated+'건, 추가 '+json.appended+'건)';
+        state.invoice.vostokParsed = null;
+        state.invoice.fileName = '';
+        loadData();
+      })
+      .catch(function(err){
+        state.invoice.status = '반영하지 못했어요: ' + err.message;
+        renderInvoiceTab();
+      });
+  }
+
+  function parseFileToAOA(file){
+    return new Promise(function(resolve, reject){
+      if (!window.XLSX){ reject(new Error('파일 파싱 라이브러리를 불러오지 못했어요.')); return; }
+      var reader = new FileReader();
+      reader.onload = function(e){
+        try {
+          var wb = XLSX.read(e.target.result, { type: 'array', cellDates: true });
+          var ws = wb.Sheets[wb.SheetNames[0]];
+          var aoa = XLSX.utils.sheet_to_json(ws, { header: 1, raw: true, defval: '' });
+          resolve(aoa);
+        } catch (err){ reject(err); }
+      };
+      reader.onerror = function(){ reject(new Error('파일을 읽지 못했어요.')); };
+      reader.readAsArrayBuffer(file);
+    });
+  }
+
+  /** 엑셀에서 복사해 붙여넣은 텍스트(탭 구분, 줄바꿈)를 AOA로 변환합니다. */
+  function parseTextToAOA(text){
+    var lines = text.replace(/\r/g,'').split('\n').filter(function(l){ return l.trim() !== ''; });
+    if (!lines.length) throw new Error('내용이 없어요.');
+    var hasTabs = lines.some(function(l){ return l.indexOf('\t') !== -1; });
+    return lines.map(function(line){ return hasTabs ? line.split('\t') : line.split(','); });
+  }
+
+  function guessAlbumColIdx(headers){
+    for (var i=0;i<headers.length;i++){
+      var h = String(headers[i]||'');
+      if (/앨범|곡명|음원명|음원|노래명|타이틀|제목|트랙|track\s*name|title|track/i.test(h)) return i;
+    }
+    return 0;
+  }
+
+  function guessMonthKey(h){
+    if (h instanceof Date){
+      var y = h.getFullYear(), m = h.getMonth()+1;
+      return y + '-' + (m<10?'0'+m:m);
+    }
+    var s = String(h==null?'':h).trim();
+    if (!s) return '';
+    var m1 = s.match(/^(\d{4})\s*[.\-\/년]\s*(\d{1,2})/);
+    if (m1) return m1[1]+'-'+(m1[2].length<2?'0'+m1[2]:m1[2]);
+    var m2 = s.match(/^(\d{1,2})\s*[.\-\/]\s*(\d{4})$/);
+    if (m2) return m2[2]+'-'+(m2[1].length<2?'0'+m2[1]:m2[1]);
+    var m3 = s.match(/^(\d{4})(\d{2})$/);
+    if (m3) return m3[1]+'-'+m3[2];
+    var monthsAbbr = {jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12};
+    var m4 = s.toLowerCase().match(/^([a-z]{3,9})[\s\-\/']?\s*(\d{2,4})$/);
+    if (m4 && monthsAbbr[m4[1].slice(0,3)]){
+      var mm = monthsAbbr[m4[1].slice(0,3)];
+      var yy = m4[2].length===2 ? ('20'+m4[2]) : m4[2];
+      return yy+'-'+(mm<10?'0'+mm:mm);
+    }
+    return '';
+  }
+
+  function submitInvoice(){
+    var inv = state.invoice;
+    var distributor = (inv.distributor||'').trim();
+    if (!distributor){ inv.status = '유통사명을 입력해주세요.'; renderInvoiceTab(); return; }
+    if (inv.nameColIdx == null){ inv.status = '앨범명 컬럼을 지정해주세요.'; renderInvoiceTab(); return; }
+    var monthCols = Object.keys(inv.monthMap).filter(function(k){ return inv.monthMap[k]; });
+    if (!monthCols.length){ inv.status = '월 매출 컬럼을 1개 이상 지정해주세요.'; renderInvoiceTab(); return; }
+
+    var url = getApiUrl();
+    if (!url){ inv.status = '먼저 ⚙ 설정에서 Apps Script URL을 연결해주세요.'; renderInvoiceTab(); return; }
+
+    var payloadRows = [];
+    inv.dataRows.forEach(function(row){
+      var name = String(row[inv.nameColIdx]||'').trim();
+      if (!name) return;
+      var monthly = {};
+      monthCols.forEach(function(colIdxStr){
+        var colIdx = parseInt(colIdxStr, 10);
+        var monthKey = inv.monthMap[colIdxStr];
+        if (!monthKey) return;
+        var raw = row[colIdx];
+        var num = (typeof raw === 'number') ? raw : parseFloat(String(raw||'').replace(/,/g,''));
+        if (isNaN(num)) num = 0;
+        monthly[monthKey] = num;
+      });
+      payloadRows.push({ name: name, monthly: monthly });
+    });
+
+    if (!payloadRows.length){ inv.status = '반영할 행이 없어요. 앨범명이 비어있지 않은지 확인해주세요.'; renderInvoiceTab(); return; }
+
+    sendInvoiceRows(distributor, payloadRows, 'invSubmitBtn');
+  }
+
+  function submitManualInvoice(){
+    var inv = state.invoice;
+    var distributor = (inv.distributor||'').trim();
+    if (!distributor){ inv.status = '유통사명을 입력해주세요.'; renderInvoiceTab(); return; }
+    if (!inv.manualRows.length){ inv.status = '추가된 항목이 없어요.'; renderInvoiceTab(); return; }
+
+    var url = getApiUrl();
+    if (!url){ inv.status = '먼저 ⚙ 설정에서 Apps Script URL을 연결해주세요.'; renderInvoiceTab(); return; }
+
+    // 같은 앨범명을 여러 행에 나눠 입력했을 수 있으니 이름 기준으로 합쳐서 보냄
+    var byName = {};
+    var order = [];
+    inv.manualRows.forEach(function(r){
+      if (!byName[r.name]){ byName[r.name] = { name: r.name, monthly: {} }; order.push(r.name); }
+      byName[r.name].monthly[r.month] = (byName[r.name].monthly[r.month] || 0) + r.amount;
+    });
+    var payloadRows = order.map(function(n){ return byName[n]; });
+
+    sendInvoiceRows(distributor, payloadRows, 'invManualSubmitBtn', function(){
+      state.invoice.manualRows = [];
+    });
+  }
+
+  function sendInvoiceRows(distributor, payloadRows, submitBtnId, onSuccessExtra){
+    var inv = state.invoice;
+    inv.status = '시트에 반영하는 중... ('+payloadRows.length+'행)';
+    renderInvoiceTab();
+    var btn = document.getElementById(submitBtnId);
+    if (btn) btn.disabled = true;
+
+    var url = getApiUrl();
+    fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'addInvoiceRows', distributor: distributor, rows: payloadRows })
+    })
+      .then(function(r){ return r.json(); })
+      .then(function(json){
+        if (!json.ok) throw new Error(json.error || '반영 실패');
+        if (onSuccessExtra) onSuccessExtra();
+        inv.status = '반영 완료! 새 항목 '+json.appended+'건, 업데이트 '+json.updated+'건. 대시보드 탭에서 확인해보세요.';
+        renderInvoiceTab();
+        loadData();
+      })
+      .catch(function(err){
+        inv.status = '반영 실패: ' + err.message;
+        renderInvoiceTab();
+      });
+  }
+
+  // ---------- BEP 탭 ----------
+  var bepChartInstance = null;
+
+  function getAggregatedMonthlyForName(name){
+    var monthly = {};
+    state.months.forEach(function(m){ monthly[m] = 0; });
+    state.albums.forEach(function(a){
+      if (a.name !== name) return;
+      state.months.forEach(function(m){ monthly[m] += (a.monthly[m]||0); });
+    });
+    return monthly;
+  }
+
+  function getBepStartIdx(target){
+    if (target.startMonth){
+      var idx = state.months.indexOf(target.startMonth.slice(0,7));
+      if (idx !== -1) return idx;
+    }
+    var matchName = target.linkedAlbumName || target.name;
+    var album = state.albums.find(function(a){ return a.name === matchName; });
+    if (album && album.releaseMonth){
+      var idx2 = state.months.indexOf(album.releaseMonth);
+      if (idx2 !== -1) return idx2;
+    }
+    return 0;
+  }
+
+  /** 표시용 발매일 문자열. 등록된 게 없으면 매칭된 실제 데이터의 발매월로 대체. */
+  function getBepReleaseDateDisplay(target, p){
+    if (target.startMonth) return target.startMonth.length === 7 ? target.startMonth + '-01' : target.startMonth;
+    if (p.hasAlbum) return state.months[p.startIdx];
+    return null;
+  }
+
+  /** 정산 데이터가 없는 BEP 음원의 대기 상태: 발매일이 이미 지났으면 정산대기, 아니면 발매대기. */
+  function getBepWaitStatus(target, p){
+    if (p.hasAlbum) return null;
+    var cmpDate = target.startMonth ? (target.startMonth.length === 7 ? target.startMonth + '-01' : target.startMonth) : null;
+    if (!cmpDate) return 'unknown';
+    return cmpDate <= getTodayStr() ? 'settling' : 'upcoming';
+  }
+
+  function getBepTotalCost(name){
+    return (state.bep.costs[name]||[]).reduce(function(s,it){ return s+(it.amount||0); }, 0);
+  }
+
+  function computeBepProgress(target){
+    var matchName = target.linkedAlbumName || target.name;
+    var totalCost = getBepTotalCost(target.name);
+    var monthly = getAggregatedMonthlyForName(matchName);
+    var hasAlbum = state.albums.some(function(a){ return a.name === matchName; });
+    var startIdx = getBepStartIdx(target);
+    var endIdx = Math.max(startIdx, state.lastIdx);
+    var cum = 0;
+    var series = [];
+    var seriesMonths = [];
+    for (var i = startIdx; i <= endIdx; i++){
+      cum += (monthly[state.months[i]] || 0);
+      series.push(cum);
+      seriesMonths.push(state.months[i]);
+    }
+    var pct = totalCost > 0 ? (cum/totalCost*100) : 0;
+
+    // 1) 목표기간 내 달성률 (목표기간이 설정된 경우, 시작월부터 목표 개월수까지만 계산)
+    var windowPct = null, windowComplete = false, windowElapsed = 0;
+    if (target.targetMonths){
+      var windowEndIdx = Math.min(startIdx + target.targetMonths - 1, endIdx);
+      var windowCum = 0;
+      for (var w = startIdx; w <= windowEndIdx; w++) windowCum += (monthly[state.months[w]] || 0);
+      windowPct = totalCost > 0 ? (windowCum/totalCost*100) : 0;
+      windowElapsed = windowEndIdx - startIdx + 1;
+      windowComplete = (endIdx >= startIdx + target.targetMonths - 1);
+    }
+
+    // 3) BEP 이후 매출 (제작비를 넘어선 순수 추가 매출)
+    var postBepRevenue = Math.max(0, cum - totalCost);
+
+    // 4) 최근 6개월 평균 매출 (음원이 실제 활동한 기간 내에서만)
+    var recentWindow = 6;
+    var recentStartIdx = Math.max(startIdx, state.lastIdx - recentWindow + 1);
+    var recentSum = 0, recentCount = 0;
+    for (var rIdx = recentStartIdx; rIdx <= state.lastIdx; rIdx++){
+      recentSum += (monthly[state.months[rIdx]] || 0);
+      recentCount++;
+    }
+    var recentAvg = recentCount > 0 ? recentSum / recentCount : 0;
+
+    return {
+      name: target.name,
+      totalCost: totalCost,
+      cumulativeRevenue: cum,
+      pct: pct,
+      hasAlbum: hasAlbum,
+      startIdx: startIdx,
+      endIdx: endIdx,
+      elapsedMonths: endIdx - startIdx + 1,
+      targetMonths: target.targetMonths,
+      windowPct: windowPct,
+      windowComplete: windowComplete,
+      windowElapsed: windowElapsed,
+      postBepRevenue: postBepRevenue,
+      recentAvg: recentAvg,
+      recentCount: recentCount,
+      seriesMonths: seriesMonths,
+      series: series
+    };
+  }
+
+  function normalizeForMatch(s){
+    return String(s||'').toLowerCase().replace(/[\s'"‘’“”()\[\].,\-_!？?·]/g,'');
+  }
+
+  function levenshtein(a, b){
+    var m = a.length, n = b.length;
+    if (m === 0) return n;
+    if (n === 0) return m;
+    var dp = [];
+    for (var i=0;i<=m;i++) dp.push([i]);
+    for (var j=0;j<=n;j++) dp[0][j] = j;
+    for (var i2=1;i2<=m;i2++){
+      for (var j2=1;j2<=n;j2++){
+        dp[i2][j2] = (a[i2-1]===b[j2-1]) ? dp[i2-1][j2-1] : 1 + Math.min(dp[i2-1][j2], dp[i2][j2-1], dp[i2-1][j2-1]);
+      }
+    }
+    return dp[m][n];
+  }
+
+  /** 정확히 일치하지 않는 음원명에 대해 비슷한 기존 앨범명을 찾아 제안합니다. */
+  function suggestAlbumMatches(name, limit){
+    var norm = normalizeForMatch(name);
+    if (!norm) return [];
+    var names = {};
+    state.albums.forEach(function(a){ names[a.name] = true; });
+    var candidates = Object.keys(names).map(function(n){
+      var nNorm = normalizeForMatch(n);
+      var dist = levenshtein(norm, nNorm);
+      var maxLen = Math.max(norm.length, nNorm.length, 1);
+      var sim = 1 - dist/maxLen;
+      if (nNorm.indexOf(norm) !== -1 || norm.indexOf(nNorm) !== -1) sim = Math.max(sim, 0.85);
+      return { name: n, sim: sim };
+    }).filter(function(c){ return c.sim >= 0.55; })
+      .sort(function(a,b){ return b.sim - a.sim; });
+    return candidates.slice(0, limit || 3);
+  }
+
+  function linkBepTarget(name, linkedName){
+    var target = state.bep.targets.find(function(t){ return t.name === name; });
+    if (!target) return;
+    var url = getApiUrl();
+    if (!url){ state.bep.status = '먼저 ⚙ 설정에서 Apps Script URL을 연결해주세요.'; renderBepTab(); return; }
+    state.bep.status = linkedName ? '연결하는 중...' : '연결을 해제하는 중...';
+    renderBepTab();
+    fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'setBepTarget', albumName: name, targetMonths: target.targetMonths, startMonth: target.startMonth, memo: target.memo, linkedAlbumName: linkedName })
+    })
+      .then(function(r){ return r.json(); })
+      .then(function(json){
+        if (!json.ok) throw new Error(json.error || '처리 실패');
+        target.linkedAlbumName = linkedName;
+        state.bep.status = linkedName ? '연결했어요.' : '연결을 해제했어요.';
+        closeBepLinkModal();
+        renderBepTab();
+      })
+      .catch(function(err){
+        state.bep.status = '실패: ' + err.message;
+        renderBepTab();
+      });
+  }
+
+  function openBepLinkModal(){
+    var name = state.bep.selectedAlbum;
+    var target = state.bep.targets.find(function(t){ return t.name === name; });
+    if (!target) return;
+    var body = document.getElementById('bepLinkModalBody');
+    var html = '';
+    if (target.linkedAlbumName){
+      html += '<div class="bep-link-box">'+
+        '<span>현재 연결: <strong>'+esc(target.linkedAlbumName)+'</strong></span>'+
+        '<button type="button" class="manual-del-btn" id="bepUnlinkBtn">연결 해제</button>'+
+      '</div>';
+    }
+    var suggestions = suggestAlbumMatches(name, 5);
+    html += '<div class="invoice-label">비슷한 음원 제안</div>'+
+      '<div style="display:flex;gap:6px;flex-wrap:wrap;margin:6px 0 14px;">'+
+      (suggestions.length
+        ? suggestions.map(function(s){
+            return '<button type="button" class="sort-btn bep-suggest-btn" data-name="'+esc(s.name)+'">'+esc(s.name)+' ('+Math.round(s.sim*100)+'% 유사)</button>';
+          }).join('')
+        : '<span class="hint">비슷한 음원을 찾지 못했어요.</span>')+
+      '</div>'+
+      '<div class="invoice-label">직접 입력</div>'+
+      '<div class="manual-row-inputs" style="margin-bottom:0;">'+
+        '<input type="text" class="search-input" id="bepLinkInput" list="bepAllAlbumDatalist" placeholder="연결할 음원명 입력" style="width:240px;" />'+
+        '<button type="button" class="btn btn-primary" id="bepLinkBtn">연결</button>'+
+      '</div>';
+    body.innerHTML = html;
+    bindBepLinkModalEvents();
+    document.getElementById('bepLinkOverlay').classList.remove('hidden');
+  }
+
+  function closeBepLinkModal(){
+    var overlay = document.getElementById('bepLinkOverlay');
+    if (overlay) overlay.classList.add('hidden');
+  }
+
+  function bindBepLinkModalEvents(){
+    document.querySelectorAll('.bep-suggest-btn').forEach(function(btn){
+      btn.addEventListener('click', function(){
+        if (state.bep.selectedAlbum) linkBepTarget(state.bep.selectedAlbum, btn.dataset.name);
+      });
+    });
+    var linkBtn = document.getElementById('bepLinkBtn');
+    if (linkBtn) linkBtn.addEventListener('click', function(){
+      var val = (document.getElementById('bepLinkInput').value || '').trim();
+      if (!val) return;
+      if (state.bep.selectedAlbum) linkBepTarget(state.bep.selectedAlbum, val);
+    });
+    var unlinkBtn = document.getElementById('bepUnlinkBtn');
+    if (unlinkBtn) unlinkBtn.addEventListener('click', function(){
+      if (state.bep.selectedAlbum) linkBepTarget(state.bep.selectedAlbum, null);
+    });
+  }
+
+  function removeBepTargetFlow(name){
+    if (!confirm('"'+name+'"을 BEP 추적 대상에서 삭제할까요?\n(이미 입력한 제작비 항목은 남아있어서, 다시 추가하면 그대로 보여요)')) return;
+    var url = getApiUrl();
+    if (!url) return;
+    fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ action: 'removeBepTarget', albumName: name })
+    })
+      .then(function(r){ return r.json(); })
+      .then(function(json){
+        if (!json.ok) throw new Error(json.error || '삭제 실패');
+        state.bep.targets = state.bep.targets.filter(function(t){ return t.name !== name; });
+        if (state.bep.selectedAlbum === name) state.bep.selectedAlbum = null;
+        renderBepTab();
+      })
+      .catch(function(err){
+        state.bep.status = '삭제하지 못했어요: ' + err.message;
+        renderBepTab();
+      });
+  }
+
+  function bepTabHtml(){
+    var existingNames = {};
+    state.albums.forEach(function(a){ existingNames[a.name] = true; });
+    var trackedNames = {};
+    state.bep.targets.forEach(function(t){ trackedNames[t.name] = true; });
+
+    var datalistHtml = '<datalist id="bepAlbumDatalist">'+
+      Object.keys(existingNames).filter(function(n){ return !trackedNames[n]; }).sort(function(a,b){return a.localeCompare(b,'ko');}).map(function(n){
+        return '<option value="'+esc(n)+'"></option>';
+      }).join('')+
+    '</datalist>'+
+    '<datalist id="bepAllAlbumDatalist">'+
+      Object.keys(existingNames).sort(function(a,b){return a.localeCompare(b,'ko');}).map(function(n){
+        return '<option value="'+esc(n)+'"></option>';
+      }).join('')+
+    '</datalist>';
+
+    var listRows = state.bep.targets.map(function(t){
+      var p = computeBepProgress(t);
+      var pctDisplay = p.totalCost > 0 ? Math.round(p.pct) : 0;
+      var barPct = Math.min(100, Math.max(0, pctDisplay));
+      var selected = state.bep.selectedAlbum === t.name;
+      var waitStatus = getBepWaitStatus(t, p);
+      var statusText = !p.hasAlbum
+        ? (waitStatus === 'settling' ? '정산대기' : waitStatus === 'upcoming' ? '발매대기' : '정산 대기 중')
+        : (p.totalCost > 0 ? pctDisplay+'%' : '제작비 미입력');
+      var releaseDateDisplay = getBepReleaseDateDisplay(t, p) || '–';
+      return '<div class="bep-list-row'+(selected?' selected':'')+'" data-name="'+esc(t.name)+'">'+
+        '<div class="bep-list-name">'+esc(t.name)+(!p.hasAlbum?'<span class="bep-waiting-dot" title="아직 정산 데이터 없음"></span>':'')+(t.linkedAlbumName?'<span title="연결됨: '+esc(t.linkedAlbumName)+'">🔗</span>':'')+'</div>'+
+        '<div class="bep-list-date">'+esc(releaseDateDisplay)+'</div>'+
+        '<div class="bep-progress-track"><div class="bep-progress-fill'+(pctDisplay>=100?' done':'')+(!p.hasAlbum?' empty':'')+'" style="width:'+(p.hasAlbum?barPct:0)+'%;"></div></div>'+
+        '<div class="bep-pct'+(pctDisplay>=100?' done':'')+(!p.hasAlbum?' waiting':'')+'">'+statusText+'</div>'+
+        '<button type="button" class="bep-del-btn" data-name="'+esc(t.name)+'" title="추적 삭제">×</button>'+
+      '</div>';
+    }).join('');
+
+    var listHtml = ''+
+      '<div class="panel">'+
+        '<div class="panel-head"><h2>BEP 추적 음원</h2><span class="hint">전체 음원 중 직접 지정한 것만 관리해요</span>'+
+          '<button type="button" class="sort-btn" id="bepRefreshBtn">↻ 새로고침</button>'+
+        '</div>'+
+        datalistHtml+
+        '<div class="bep-add-row">'+
+          '<input type="text" class="search-input" id="bepAddInput" list="bepAlbumDatalist" placeholder="음원명 입력 (출시 전이면 새 이름으로 입력해도 돼요)" style="width:320px;" />'+
+          '<button type="button" class="btn btn-ghost" style="border:1px solid var(--border);" id="bepAddBtn">+ 추적 추가</button>'+
+        '</div>'+
+        (listRows || '<div class="empty-msg">아직 추적 중인 음원이 없어요. 위에서 추가해보세요.</div>')+
+      '</div>';
+
+    var detailHtml = state.bep.selectedAlbum ? bepDetailHtml(state.bep.selectedAlbum) : ''+
+      '<div class="panel" style="text-align:center;padding:48px 20px;">'+
+        '<p style="font-size:13px;color:var(--text-faint);margin:0;">위 목록에서 음원을 선택하면 상세 BEP 현황이 여기 나와요.</p>'+
+      '</div>';
+
+    var statusHtml = state.bep.status ? '<div class="invoice-status">'+esc(state.bep.status)+'</div>' : '';
+
+    return listHtml + detailHtml + statusHtml;
+  }
+
+  function windowCardHtml(p){
+    if (p.targetMonths == null){
+      return '<div class="card"><div class="label">목표기간 내 달성률</div><div class="value" style="font-size:13px;color:var(--text-faint);">목표기간 미설정</div></div>';
+    }
+    var wPct = (p.totalCost > 0 && p.windowPct != null) ? p.windowPct.toFixed(1) : null;
+    var statusText, subClass = '', cardClass = '';
+    if (!p.hasAlbum || p.totalCost === 0){
+      statusText = '–';
+    } else if (!p.windowComplete){
+      statusText = '진행 중 ('+p.windowElapsed+'/'+p.targetMonths+'개월)';
+    } else if (p.windowPct >= 100){
+      statusText = '달성';
+      subClass = ' up';
+      cardClass = ' accent';
+    } else {
+      statusText = '미달성';
+      subClass = ' down';
+    }
+    return '<div class="card'+cardClass+'"><div class="label">목표기간 내 달성률</div>'+
+      '<div class="value">'+(wPct!=null?wPct+'%':'–')+'</div>'+
+      '<div class="sub'+subClass+'">'+statusText+'</div>'+
+    '</div>';
+  }
+
+  function bepDetailHtml(name){
+    var target = state.bep.targets.find(function(t){ return t.name === name; });
+    if (!target) return '';
+    var p = computeBepProgress(target);
+    var pctDisplay = p.totalCost > 0 ? p.pct.toFixed(1) : '–';
+
+    var actionRow = '<div class="bep-waiting-row">';
+    if (!p.hasAlbum){
+      actionRow += '<div class="bep-waiting-notice">아직 '+(target.linkedAlbumName?'연결한 음원("'+esc(target.linkedAlbumName)+'")':'이 음원')+'의 정산 데이터가 없어요. 정산서가 등록돼서 이름이 일치하는 매출이 들어오면 자동으로 연결돼서 진행률에 반영돼요.</div>';
+    }
+    actionRow += '<div style="display:flex;gap:8px;flex-shrink:0;">';
+    actionRow += '<button type="button" class="bep-link-trigger-box" id="bepOpenEditModalBtn">내용<br>수정</button>';
+    if (!p.hasAlbum){
+      actionRow += '<button type="button" class="bep-link-trigger-box" id="bepOpenLinkModalBtn">'+
+        (target.linkedAlbumName ? '🔗 연결됨<br><span>'+esc(target.linkedAlbumName)+'</span>' : '데이터<br>수동 연결')+
+      '</button>';
+    }
+    actionRow += '</div></div>';
+
+    var waitStatus = getBepWaitStatus(target, p);
+    var waitTagHtml = !p.hasAlbum
+      ? (waitStatus === 'settling' ? '<span class="bep-waiting-tag overdue">정산대기</span>'
+        : waitStatus === 'upcoming' ? '<span class="bep-waiting-tag upcoming">발매대기</span>'
+        : '<span class="bep-waiting-tag">정산 대기</span>')
+      : '';
+    var releaseDateDisplay = getBepReleaseDateDisplay(target, p);
+
+    return ''+
+      '<div class="panel">'+
+        '<div class="panel-head">'+
+          '<h2>'+esc(name)+waitTagHtml+'</h2>'+
+          '<button type="button" class="sort-btn" id="bepStopTrackBtn">추적 삭제</button>'+
+        '</div>'+
+        (releaseDateDisplay ? '<div class="invoice-hint" style="margin-top:-8px;margin-bottom:14px;">발매일 <span style="font-family:var(--font-mono);color:var(--text-muted);">'+esc(releaseDateDisplay)+'</span></div>' : '')+
+        actionRow+
+
+        '<div class="bep-stat-cards">'+
+          '<div class="card"><div class="label">총 제작비</div><div class="value">'+fmtWonShort(p.totalCost)+'</div></div>'+
+          '<div class="card"><div class="label">누적 정산액</div><div class="value">'+fmtWonShort(p.cumulativeRevenue)+'</div></div>'+
+          '<div class="card'+(p.totalCost>0 && p.postBepRevenue>0?' accent':'')+'"><div class="label">BEP 이후 매출 (순수익)</div><div class="value">'+fmtWonShort(p.postBepRevenue)+'</div>'+
+          '</div>'+
+          windowCardHtml(p)+
+          '<div class="card"><div class="label">전체 누적 달성률</div><div class="value">'+pctDisplay+(p.totalCost>0?'%':'')+'</div>'+
+            '<div class="sub">'+(p.hasAlbum ? monthLong(state.months[p.startIdx])+'부터 '+p.elapsedMonths+'개월 누적' : '정산 시작 전')+'</div>'+
+          '</div>'+
+          '<div class="card"><div class="label">최근 6개월 평균 매출</div><div class="value">'+fmtWonShort(p.recentAvg)+'</div>'+
+            '<div class="sub">'+(p.recentCount>0?p.recentCount+'개월 기준':'데이터 없음')+'</div>'+
+          '</div>'+
+        '</div>'+
+
+        (p.hasAlbum ? '<div class="chart-box" style="height:200px;"><canvas id="bepChart"></canvas></div>' : '')+
+      '</div>';
+  }
+
+  function bepEditModalBodyHtml(target, p){
+    var startMonthValue = target.startMonth || (p.hasAlbum ? state.months[p.startIdx] : '');
+    if (startMonthValue && startMonthValue.length === 7) startMonthValue += '-01';
+
+    var costRowsHtml = state.bep.costDraft.map(function(it, idx){
+      var amountNum = parseFloat(String(it.amount||'').replace(/,/g,''));
+      var amountDisplay = (it.amount === '' || it.amount == null || isNaN(amountNum)) ? '' : amountNum.toLocaleString('ko-KR');
+      return '<div class="bep-cost-row">'+
+        '<input type="text" class="search-input bep-cost-label" placeholder="비용 항목명 (예: 작곡비)" value="'+esc(it.label)+'" style="flex:1;" />'+
+        '<input type="text" class="range-input bep-cost-amount" placeholder="0" value="'+esc(amountDisplay)+'" style="width:150px;text-align:right;" />'+
+        '<span class="bep-cost-won">원</span>'+
+        '<button type="button" class="manual-del-btn bep-cost-del-btn" data-idx="'+idx+'">삭제</button>'+
+      '</div>';
+    }).join('');
+
+    var costTotalDraft = state.bep.costDraft.reduce(function(s, it){
+      var n = parseFloat(String(it.amount||'').replace(/,/g,''));
+      return s + (isNaN(n) ? 0 : n);
+    }, 0);
+
+    return ''+
+      '<div class="bep-settings-row">'+
+        '<div class="manual-field"><label>목표기간(개월)</label><input type="text" class="range-input" id="bepTargetMonths" value="'+esc(target.targetMonths||'')+'" placeholder="예: 12" style="width:90px;" /></div>'+
+        '<div class="manual-field"><label>발매일</label><input type="text" class="range-input" id="bepStartMonth" value="'+esc(startMonthValue)+'" /></div>'+
+      '</div>'+
+      '<div class="invoice-step">'+
+        '<label class="invoice-label">메모</label>'+
+        '<textarea id="bepMemo" class="invoice-paste-area" style="min-height:50px;" placeholder="자유롭게 메모를 남겨보세요">'+esc(target.memo||'')+'</textarea>'+
+      '</div>'+
+      '<div class="invoice-label" style="margin-top:6px;">제작비 항목 (여러 개로 나눠서 입력 가능)</div>'+
+      '<div id="bepCostRows">'+costRowsHtml+'</div>'+
+      '<div class="bep-cost-total-row"><span>합계</span><span id="bepCostTotal">'+fmtWon(costTotalDraft)+'</span></div>'+
+      '<button type="button" class="btn btn-ghost" style="border:1px solid var(--border);margin-top:10px;" id="bepCostAddRowBtn">+ 항목 추가</button>';
+  }
+
+  function openBepEditModal(){
+    var name = state.bep.selectedAlbum;
+    var target = state.bep.targets.find(function(t){ return t.name === name; });
+    if (!target) return;
+    var p = computeBepProgress(target);
+    var existing = state.bep.costs[name] || [];
+    state.bep.costDraft = existing.map(function(it){ return { label: it.label, amount: it.amount }; });
+    document.getElementById('bepEditModalBody').innerHTML = bepEditModalBodyHtml(target, p);
+    attachDatePicker(document.getElementById('bepStartMonth'));
+    bindBepEditModalEvents();
+    document.getElementById('bepEditOverlay').classList.remove('hidden');
+  }
+
+  function closeBepEditModal(){
+    var overlay = document.getElementById('bepEditOverlay');
+    if (overlay) overlay.classList.add('hidden');
+  }
+
+  function bindBepEditModalEvents(){
+    document.querySelectorAll('.bep-cost-amount').forEach(function(inp){
+      inp.addEventListener('input', updateBepCostTotalLive);
+      inp.addEventListener('blur', function(){
+        var n = parseFloat(String(inp.value||'').replace(/,/g,''));
+        inp.value = isNaN(n) ? '' : n.toLocaleString('ko-KR');
+      });
+    });
+    var addRowBtn = document.getElementById('bepCostAddRowBtn');
+    if (addRowBtn) addRowBtn.addEventListener('click', function(){
+      syncBepCostDraftFromDom();
+      state.bep.costDraft.push({ label: '', amount: '' });
+      var name = state.bep.selectedAlbum;
+      var target = state.bep.targets.find(function(t){ return t.name === name; });
+      var p = computeBepProgress(target);
+      document.getElementById('bepEditModalBody').innerHTML = bepEditModalBodyHtml(target, p);
+      attachDatePicker(document.getElementById('bepStartMonth'));
+      bindBepEditModalEvents();
+    });
+    document.querySelectorAll('.bep-cost-del-btn').forEach(function(btn){
+      btn.addEventListener('click', function(){
+        syncBepCostDraftFromDom();
+        var idx = parseInt(btn.dataset.idx, 10);
+        state.bep.costDraft.splice(idx, 1);
+        var name = state.bep.selectedAlbum;
+        var target = state.bep.targets.find(function(t){ return t.name === name; });
+        var p = computeBepProgress(target);
+        document.getElementById('bepEditModalBody').innerHTML = bepEditModalBodyHtml(target, p);
+        attachDatePicker(document.getElementById('bepStartMonth'));
+        bindBepEditModalEvents();
+      });
+    });
+  }
+
+  function saveBepEditModal(){
+    var name = state.bep.selectedAlbum;
+    var target = state.bep.targets.find(function(t){ return t.name === name; });
+    if (!target) return;
+    var url = getApiUrl();
+    if (!url){ state.bep.status = '먼저 ⚙ 설정에서 Apps Script URL을 연결해주세요.'; renderBepTab(); return; }
+
+    var targetMonthsRaw = document.getElementById('bepTargetMonths').value;
+    var startMonth = document.getElementById('bepStartMonth').value || null;
+    var memo = document.getElementById('bepMemo').value;
+    var targetMonths = parseInt(targetMonthsRaw, 10);
+    if (isNaN(targetMonths)) targetMonths = null;
+
+    syncBepCostDraftFromDom();
+    var items = state.bep.costDraft.map(function(it){
+      var amt = parseFloat(String(it.amount).replace(/,/g,''));
+      if (isNaN(amt)) amt = 0;
+      return { label: (it.label||'').trim(), amount: amt };
+    }).filter(function(it){ return it.label; });
+
+    closeBepEditModal();
+    state.bep.status = '저장하는 중...';
+    renderBepTab();
+
+    Promise.all([
+      fetch(url, {
+        method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'setBepTarget', albumName: name, targetMonths: targetMonths, startMonth: startMonth, memo: memo, linkedAlbumName: target.linkedAlbumName })
+      }).then(function(r){ return r.json(); }),
+      fetch(url, {
+        method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'setBepCosts', albumName: name, items: items })
+      }).then(function(r){ return r.json(); })
+    ]).then(function(results){
+      var failed = results.find(function(r){ return !r.ok; });
+      if (failed) throw new Error(failed.error || '저장 실패');
+      var t = state.bep.targets.find(function(x){ return x.name === name; });
+      if (t){ t.targetMonths = targetMonths; t.startMonth = startMonth; t.memo = memo; }
+      state.bep.costs[name] = items;
+      state.bep.status = '저장했어요.';
+      renderBepTab();
+    }).catch(function(err){
+      state.bep.status = '저장하지 못했어요: ' + err.message;
+      renderBepTab();
+    });
+  }
+
+  function renderBepTab(){
+    var el = document.getElementById('bepTab');
+    if (!el) return;
+    el.innerHTML = bepTabHtml();
+    bindBepEvents();
+    if (state.bep.selectedAlbum) drawBepChart();
+  }
+
+  function updateBepCostTotalLive(){
+    var total = 0;
+    document.querySelectorAll('.bep-cost-amount').forEach(function(inp){
+      var n = parseFloat(String(inp.value||'').replace(/,/g,''));
+      if (!isNaN(n)) total += n;
+    });
+    var totalEl = document.getElementById('bepCostTotal');
+    if (totalEl) totalEl.textContent = fmtWon(total);
+  }
+
+  function syncBepCostDraftFromDom(){
+    var rows = document.querySelectorAll('#bepCostRows .bep-cost-row');
+    var draft = [];
+    rows.forEach(function(row){
+      var label = row.querySelector('.bep-cost-label').value;
+      var amountRaw = row.querySelector('.bep-cost-amount').value;
+      draft.push({ label: label, amount: amountRaw });
+    });
+    state.bep.costDraft = draft;
+  }
+
+  function selectBepAlbum(name){
+    state.bep.selectedAlbum = name;
+    var existing = state.bep.costs[name] || [];
+    state.bep.costDraft = existing.map(function(it){ return { label: it.label, amount: it.amount }; });
+    state.bep.status = '';
+    renderBepTab();
+  }
+
+  function bindBepEvents(){
+    var bepRefreshBtn = document.getElementById('bepRefreshBtn');
+    if (bepRefreshBtn) bepRefreshBtn.addEventListener('click', loadData);
+    var openLinkModalBtn = document.getElementById('bepOpenLinkModalBtn');
+    if (openLinkModalBtn) openLinkModalBtn.addEventListener('click', openBepLinkModal);
+    var openEditModalBtn = document.getElementById('bepOpenEditModalBtn');
+    if (openEditModalBtn) openEditModalBtn.addEventListener('click', openBepEditModal);
+    document.querySelectorAll('.bep-list-row').forEach(function(row){
+      row.addEventListener('click', function(){
+        selectBepAlbum(row.dataset.name);
+      });
+    });
+
+    var addInput = document.getElementById('bepAddInput');
+    if (addInput) addInput.addEventListener('input', function(){
+      state.bep.addQuery = addInput.value; // 타이핑 중엔 다시 그리지 않음 (한글 입력 보존)
+    });
+
+    var addBtn = document.getElementById('bepAddBtn');
+    if (addBtn) addBtn.addEventListener('click', function(){
+      var name = (document.getElementById('bepAddInput').value || '').trim();
+      if (!name){ state.bep.status = '음원명을 입력해주세요.'; renderBepTab(); return; }
+      var url = getApiUrl();
+      if (!url){ state.bep.status = '먼저 ⚙ 설정에서 Apps Script URL을 연결해주세요.'; renderBepTab(); return; }
+      if (state.bep.targets.some(function(t){ return t.name === name; })){
+        state.bep.status = '이미 추적 중인 음원이에요.';
+        renderBepTab();
+        return;
+      }
+      fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'setBepTarget', albumName: name, targetMonths: 12, startMonth: null, memo: '' })
+      })
+        .then(function(r){ return r.json(); })
+        .then(function(json){
+          if (!json.ok) throw new Error(json.error || '추가 실패');
+          state.bep.targets.push({ name: name, targetMonths: 12, startMonth: null, memo: '', linkedAlbumName: null });
+          state.bep.status = '';
+          selectBepAlbum(name);
+        })
+        .catch(function(err){
+          state.bep.status = '추가하지 못했어요: ' + err.message;
+          renderBepTab();
+        });
+    });
+
+    var stopBtn = document.getElementById('bepStopTrackBtn');
+    if (stopBtn) stopBtn.addEventListener('click', function(){
+      if (state.bep.selectedAlbum) removeBepTargetFlow(state.bep.selectedAlbum);
+    });
+
+    document.querySelectorAll('.bep-del-btn').forEach(function(btn){
+      btn.addEventListener('click', function(e){
+        e.stopPropagation();
+        removeBepTargetFlow(btn.dataset.name);
+      });
+    });
+  }
+
+  function drawBepChart(){
+    var ctx = document.getElementById('bepChart');
+    if (!ctx || !window.Chart) return;
+    var target = state.bep.targets.find(function(t){ return t.name === state.bep.selectedAlbum; });
+    if (!target) return;
+    var p = computeBepProgress(target);
+    if (bepChartInstance) bepChartInstance.destroy();
+    var labels = p.seriesMonths.map(monthShort);
+    var costLine = labels.map(function(){ return p.totalCost; });
+
+    bepChartInstance = new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: labels,
+        datasets: [
+          {
+            label: '누적 정산액',
+            data: p.series,
+            borderColor: '#2dd4bf',
+            backgroundColor: 'rgba(45,212,191,0.15)',
+            fill: true,
+            tension: 0.25,
+            borderWidth: 2,
+            pointRadius: 0
+          },
+          {
+            label: '제작비',
+            data: costLine,
+            borderColor: '#f87171',
+            borderDash: [6,4],
+            borderWidth: 1.5,
+            pointRadius: 0,
+            fill: false
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        interaction: { mode: 'index', intersect: false },
+        plugins: {
+          legend: { display: true, labels: { color: '#8a93a3', font: { size: 11 }, boxWidth: 12 } },
+          tooltip: {
+            backgroundColor: '#181d27', borderColor: '#232a36', borderWidth: 1,
+            titleColor: '#8a93a3', bodyColor: '#e8eaed', bodyFont: { family: 'JetBrains Mono' },
+            callbacks: { label: function(c){ return c.dataset.label + ': ' + fmtWon(c.parsed.y); } }
+          }
+        },
+        scales: {
+          x: { grid: { color: 'rgba(35,42,54,0.6)' }, ticks: { color: '#5b6472', font: { family: 'JetBrains Mono', size: 10 } } },
+          y: {
+            grid: { color: 'rgba(35,42,54,0.6)' },
+            ticks: { color: '#5b6472', font: { family: 'JetBrains Mono', size: 10 }, callback: function(v){ return fmtWonShort(v); } }
+          }
+        }
+      }
+    });
+  }
+
+  // ---------- 음원 발매 스케줄 탭 ----------
+  function getTodayStr(){
+    var d = new Date();
+    var y = d.getFullYear(), m = d.getMonth()+1, day = d.getDate();
+    return y + '-' + (m<10?'0'+m:m) + '-' + (day<10?'0'+day:day);
+  }
+
+  function buildReleaseScheduleRows(){
+    var todayStr = getTodayStr();
+    var byName = {};
+    state.albums.forEach(function(a){
+      if (!byName[a.name]) byName[a.name] = { name: a.name, date: null, monthOnly: null, group: a.group, category: a.category, status: 'released', isManual: false };
+      var entry = byName[a.name];
+      if (a.releaseDate && (!entry.date || a.releaseDate < entry.date)) entry.date = a.releaseDate;
+      if (!entry.date && a.releaseMonth && (!entry.monthOnly || a.releaseMonth < entry.monthOnly)) entry.monthOnly = a.releaseMonth;
+    });
+    Object.keys(state.releaseOverrides || {}).forEach(function(name){
+      var ov = normalizeOverrideEntry(state.releaseOverrides[name]);
+      if (!ov) return;
+      if (byName[name]){
+        byName[name].isManual = true; // 실제 데이터가 있지만, 수기로 등록한 적도 있음 → 데이터 연동됨
+        return;
+      }
+      var cmpDate = ov.date || (ov.month ? ov.month+'-01' : null);
+      var status = (cmpDate && cmpDate <= todayStr) ? 'overdue' : 'planned'; // 발매일 지났는데 아직 정산 데이터 없음 = 정산전
+      byName[name] = {
+        name: name, date: ov.date || null, monthOnly: ov.date ? null : ov.month,
+        group: (state.groupMapping || {})[name] || null,
+        category: (state.categoryMapping || {})[name] || null,
+        status: status, isManual: true
+      };
+    });
+    return Object.keys(byName).map(function(k){ return byName[k]; });
+  }
+
+  function scheduleSortKey(entry){
+    return entry.date || (entry.monthOnly ? entry.monthOnly + '-01' : '9999-99-99');
+  }
+
+  function scheduleTabHtml(){
+    var albumNames = {};
+    state.albums.forEach(function(a){ albumNames[a.name] = true; });
+    var datalistHtml = '<datalist id="scheduleAlbumDatalist">'+
+      Object.keys(albumNames).sort(function(a,b){return a.localeCompare(b,'ko');}).map(function(n){
+        return '<option value="'+esc(n)+'"></option>';
+      }).join('')+
+    '</datalist>';
+
+    return '<div class="panel">'+
+      '<div class="panel-head"><h2>음원 발매 스케줄</h2>'+
+        '<div style="display:flex;gap:8px;">'+
+          '<button type="button" class="sort-btn" id="scheduleRefreshBtn">↻ 새로고침</button>'+
+          '<button type="button" class="btn btn-primary" id="scheduleManageBtn">등록 / 수정</button>'+
+        '</div>'+
+      '</div>'+
+      datalistHtml+
+      '<input type="text" class="search-input" id="scheduleSearchInput" placeholder="음원명 검색" value="'+esc(state.scheduleSearch||'')+'" style="width:240px;margin-bottom:14px;" />'+
+      '<div id="scheduleTableWrap">'+scheduleTableHtml()+'</div>'+
+      (state.scheduleStatus ? '<div class="invoice-status">'+esc(state.scheduleStatus)+'</div>' : '')+
+    '</div>';
+  }
+
+  function scheduleTableHtml(){
+    var rows = buildReleaseScheduleRows();
+    var q = (state.scheduleSearch||'').trim().toLocaleLowerCase();
+    if (q) rows = rows.filter(function(r){ return r.name.toLocaleLowerCase().indexOf(q) !== -1; });
+    rows.sort(function(a,b){ return scheduleSortKey(b).localeCompare(scheduleSortKey(a)); });
+
+    var rowsHtml = rows.map(function(r){
+      var dateDisplay = r.date || (r.monthOnly ? r.monthOnly+'-01' : '–');
+      var statusBadge = r.status === 'overdue'
+        ? '<span class="schedule-badge overdue">정산전</span>'
+        : r.status === 'planned'
+          ? '<span class="schedule-badge planned">예정</span>'
+          : '<span class="schedule-badge released">발매됨</span>';
+      var manageCell = '<button type="button" class="sort-btn schedule-manage-btn" data-name="'+esc(r.name)+'">관리</button>'+
+        (r.status !== 'released' ? '<button type="button" class="manual-del-btn schedule-del-btn" data-name="'+esc(r.name)+'">삭제</button>' : '');
+      return '<tr>'+
+        '<td class="name-cell">'+esc(r.name)+'</td>'+
+        '<td>'+esc(dateDisplay)+'</td>'+
+        '<td>'+statusBadge+'</td>'+
+        '<td>'+esc(r.group||'–')+'</td>'+
+        '<td>'+esc(r.category||'–')+'</td>'+
+        '<td>'+manageCell+'</td>'+
+      '</tr>';
+    }).join('');
+
+    return '<div class="table-scroll"><table class="data-table schedule-table">'+
+      '<thead><tr><th>음원명</th><th>발매일</th><th>상태</th><th>그룹</th><th>카테고리</th><th></th></tr></thead>'+
+      '<tbody>'+(rowsHtml || '<tr><td colspan="6" class="empty-msg">표시할 음원이 없어요.</td></tr>')+'</tbody>'+
+    '</table></div>';
+  }
+
+  function renderScheduleTab(){
+    var el = document.getElementById('scheduleTab');
+    if (!el) return;
+    el.innerHTML = scheduleTabHtml();
+    bindScheduleEvents();
+  }
+
+  function refreshScheduleTable(){
+    var el = document.getElementById('scheduleTableWrap');
+    if (!el) return;
+    el.innerHTML = scheduleTableHtml();
+    bindScheduleTableEvents();
+  }
+
+  function bindScheduleEvents(){
+    var scheduleRefreshBtn = document.getElementById('scheduleRefreshBtn');
+    if (scheduleRefreshBtn) scheduleRefreshBtn.addEventListener('click', loadData);
+    var searchInput = document.getElementById('scheduleSearchInput');
+    if (searchInput) searchInput.addEventListener('input', function(){
+      state.scheduleSearch = searchInput.value; // 타이핑 중엔 표만 갱신 (한글 입력 보존)
+      refreshScheduleTable();
+    });
+    var manageBtn = document.getElementById('scheduleManageBtn');
+    if (manageBtn) manageBtn.addEventListener('click', function(){ openScheduleModal(null); });
+    bindScheduleTableEvents();
+  }
+
+  function bindScheduleTableEvents(){
+    document.querySelectorAll('.schedule-manage-btn').forEach(function(btn){
+      btn.addEventListener('click', function(){ openScheduleModal(btn.dataset.name); });
+    });
+    document.querySelectorAll('.schedule-del-btn').forEach(function(btn){
+      btn.addEventListener('click', function(){
+        var name = btn.dataset.name;
+        if (!confirm('"'+name+'"의 예정 발매 정보를 삭제할까요?')) return;
+        var url = getApiUrl();
+        if (!url) return;
+        fetch(url, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ action: 'removeReleaseOverride', albumName: name })
+        })
+          .then(function(r){ return r.json(); })
+          .then(function(json){
+            if (!json.ok) throw new Error(json.error || '삭제 실패');
+            state.scheduleStatus = '삭제했어요.';
+            loadData();
+          })
+          .catch(function(err){
+            state.scheduleStatus = '삭제하지 못했어요: ' + err.message;
+            renderScheduleTab();
+          });
+      });
+    });
+  }
+
+  // ---- 등록/수정 팝업 ----
+  function scheduleModalBodyHtml(prefill){
+    var groupOptions = getAllGroupNames();
+    var categoryOptions = getAllCategoryNames();
+
+    var statusHtml = '';
+    if (prefill.status){
+      var statusBadge = prefill.status === 'overdue'
+        ? '<span class="schedule-badge overdue">정산전 (발매일 지남)</span>'
+        : prefill.status === 'planned'
+          ? '<span class="schedule-badge planned">발매 예정</span>'
+          : '<span class="schedule-badge released">발매됨</span>';
+      var syncBadge = '';
+      if (prefill.isManual){
+        syncBadge = prefill.status === 'released'
+          ? '<span class="schedule-badge synced">✓ 데이터 연동됨</span>'
+          : '<span class="schedule-badge waiting">데이터 연동 대기</span>';
+      }
+      statusHtml = '<div class="invoice-step" style="display:flex;gap:8px;">'+statusBadge+syncBadge+'</div>';
+    }
+
+    return statusHtml+''+
+      '<div class="invoice-step">'+
+        '<label class="invoice-label">음원명</label>'+
+        '<input type="text" class="search-input" id="scheduleModalName" list="scheduleAlbumDatalist" value="'+esc(prefill.name)+'" placeholder="음원명 (출시 전이면 새 이름도 가능)" style="width:100%;" />'+
+      '</div>'+
+      '<div class="invoice-step">'+
+        '<label class="invoice-label">발매일</label>'+
+        '<input type="text" class="range-input" id="scheduleModalDate" value="'+esc(prefill.date)+'" placeholder="YYYY-MM-DD" style="width:160px;" />'+
+      '</div>'+
+      '<div class="invoice-step">'+
+        '<label class="invoice-label">그룹</label>'+
+        '<select class="group-select" id="scheduleModalGroup" style="width:100%;max-width:none;">'+
+          '<option value="">(선택 안 함)</option>'+
+          groupOptions.map(function(g){ return '<option value="'+esc(g)+'"'+(g===prefill.group?' selected':'')+'>'+esc(g)+'</option>'; }).join('')+
+          '<option value="__new__">+ 새 그룹...</option>'+
+        '</select>'+
+      '</div>'+
+      '<div class="invoice-step">'+
+        '<label class="invoice-label">카테고리</label>'+
+        '<select class="category-select" id="scheduleModalCategory" style="width:100%;max-width:none;">'+
+          '<option value="">(선택 안 함)</option>'+
+          categoryOptions.map(function(c){ return '<option value="'+esc(c)+'"'+(c===prefill.category?' selected':'')+'>'+esc(c)+'</option>'; }).join('')+
+          '<option value="__new__">+ 새 카테고리...</option>'+
+        '</select>'+
+      '</div>';
+  }
+
+  function openScheduleModal(name){
+    var rows = buildReleaseScheduleRows();
+    var existing = name ? rows.find(function(r){ return r.name === name; }) : null;
+    var prefill = existing
+      ? { name: existing.name, date: existing.date || (existing.monthOnly ? existing.monthOnly+'-01' : ''), group: existing.group || '', category: existing.category || '', status: existing.status, isManual: existing.isManual }
+      : { name: '', date: '', group: '', category: '', status: null, isManual: false };
+    document.getElementById('scheduleModalTitle').textContent = existing ? '음원 정보 수정' : '신규 음원 등록';
+    document.getElementById('scheduleModalBody').innerHTML = scheduleModalBodyHtml(prefill);
+    attachDatePicker(document.getElementById('scheduleModalDate'));
+    bindScheduleModalSelectEvents();
+    document.getElementById('scheduleModalOverlay').classList.remove('hidden');
+  }
+
+  function closeScheduleModal(){
+    var overlay = document.getElementById('scheduleModalOverlay');
+    if (overlay) overlay.classList.add('hidden');
+  }
+
+  function bindScheduleModalSelectEvents(){
+    var groupSel = document.getElementById('scheduleModalGroup');
+    if (groupSel) groupSel.addEventListener('change', function(){
+      if (groupSel.value !== '__new__') return;
+      var typed = prompt('새 그룹 이름을 입력하세요', '');
+      if (typed && typed.trim()){
+        var opt = document.createElement('option');
+        opt.value = typed.trim(); opt.textContent = typed.trim();
+        groupSel.insertBefore(opt, groupSel.lastElementChild);
+        opt.selected = true;
+      } else {
+        groupSel.value = '';
+      }
+    });
+    var catSel = document.getElementById('scheduleModalCategory');
+    if (catSel) catSel.addEventListener('change', function(){
+      if (catSel.value !== '__new__') return;
+      var typed = prompt('새 카테고리 이름을 입력하세요', '');
+      if (typed && typed.trim()){
+        var opt = document.createElement('option');
+        opt.value = typed.trim(); opt.textContent = typed.trim();
+        catSel.insertBefore(opt, catSel.lastElementChild);
+        opt.selected = true;
+      } else {
+        catSel.value = '';
+      }
+    });
+  }
+
+  function saveScheduleModal(){
+    var name = (document.getElementById('scheduleModalName').value || '').trim();
+    if (!name){ alert('음원명을 입력해주세요.'); return; }
+    var date = document.getElementById('scheduleModalDate').value;
+    var group = document.getElementById('scheduleModalGroup').value;
+    var category = document.getElementById('scheduleModalCategory').value;
+
+    var calls = [];
+    if (date) calls.push({ action: 'setReleaseOverride', albumName: name, releaseDate: date });
+    if (group) calls.push({ action: 'setGroup', albumName: name, groupName: group });
+    if (category) calls.push({ action: 'setCategory', albumName: name, categoryName: category });
+    if (!calls.length){ alert('발매일, 그룹, 카테고리 중 최소 하나는 입력해주세요.'); return; }
+
+    // 음원 발매 스케줄에 등록하면 BEP 추적 대상으로도 자동 등록 (이미 추적 중이면 건드리지 않음)
+    var alreadyTrackedInBep = state.bep.targets.some(function(t){ return t.name === name; });
+    if (!alreadyTrackedInBep){
+      calls.push({ action: 'setBepTarget', albumName: name, targetMonths: 12, startMonth: date || null, memo: '' });
+    }
+
+    var url = getApiUrl();
+    if (!url){ state.scheduleStatus = '먼저 ⚙ 설정에서 Apps Script URL을 연결해주세요.'; closeScheduleModal(); renderScheduleTab(); return; }
+
+    closeScheduleModal();
+    state.scheduleStatus = '저장하는 중...';
+    renderScheduleTab();
+
+    Promise.all(calls.map(function(body){
+      return fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(body)
+      }).then(function(r){ return r.json(); });
+    })).then(function(results){
+      var failed = results.find(function(r){ return !r.ok; });
+      if (failed) throw new Error(failed.error || '저장 실패');
+      state.scheduleStatus = '저장했어요.' + (!alreadyTrackedInBep ? ' (BEP 추적 음원으로도 등록됐어요)' : '');
+      loadData();
+    }).catch(function(err){
+      state.scheduleStatus = '저장하지 못했어요: ' + err.message;
+      renderScheduleTab();
+    });
+  }
+
+  // ---------- RS 탭 (추후 설계 예정) ----------
+  function renderRsTab(){
+    var el = document.getElementById('rsTab');
+    if (!el) return;
+    el.innerHTML = ''+
+      '<div class="panel">'+
+        '<div class="panel-head"><h2>RS</h2>'+
+          '<button type="button" class="sort-btn" id="rsRefreshBtn">↻ 새로고침</button>'+
+        '</div>'+
+        '<div class="empty-msg">이 페이지의 기능은 추후 설계 예정이에요.</div>'+
+      '</div>';
+    var refreshBtn = document.getElementById('rsRefreshBtn');
+    if (refreshBtn) refreshBtn.addEventListener('click', loadData);
+  }
+
+  function bindTabBar(){
+    var bar = document.getElementById('tabBar');
+    if (!bar) return;
+    bar.addEventListener('click', function(e){
+      var b = e.target.closest('.tab-btn'); if (!b) return;
+      var tab = b.dataset.tab;
+      document.querySelectorAll('.tab-btn').forEach(function(btn){
+        btn.classList.toggle('active', btn === b);
+      });
+      document.getElementById('dashboardTab').style.display = (tab === 'dashboard') ? '' : 'none';
+      document.getElementById('invoiceTab').style.display = (tab === 'invoice') ? '' : 'none';
+      document.getElementById('bepTab').style.display = (tab === 'bep') ? '' : 'none';
+      document.getElementById('scheduleTab').style.display = (tab === 'schedule') ? '' : 'none';
+      document.getElementById('rsTab').style.display = (tab === 'rs') ? '' : 'none';
+    });
+  }
+
+  // ---------- 공용 월 선택 팝업 ----------
+  var monthPicker = { targetInput: null, viewYear: null, displayFormatter: null };
+
+  function formatYearMonthKorean(ym){
+    if (!ym) return '';
+    var parts = ym.split('-');
+    if (parts.length < 2) return ym;
+    return parseInt(parts[0],10) + '년 ' + parseInt(parts[1],10) + '월';
+  }
+
+  function attachMonthPicker(inputEl, displayFormatter){
+    if (!inputEl) return;
+    inputEl.readOnly = true;
+    inputEl.classList.add('month-picker-input');
+    if (displayFormatter && inputEl.value && !inputEl.dataset.rawValue){
+      inputEl.dataset.rawValue = inputEl.value;
+      inputEl.value = displayFormatter(inputEl.value);
+    }
+    inputEl.addEventListener('click', function(e){
+      e.stopPropagation();
+      openMonthPicker(inputEl, displayFormatter);
+    });
+  }
+
+  function openMonthPicker(inputEl, displayFormatter){
+    monthPicker.targetInput = inputEl;
+    monthPicker.displayFormatter = displayFormatter || null;
+    var val = inputEl.dataset.rawValue || inputEl.value;
+    var parts = val ? val.split('-') : [];
+    monthPicker.viewYear = (parts.length === 2 && parseInt(parts[0],10)) ? parseInt(parts[0],10) : new Date().getFullYear();
+    renderMonthPicker();
+    var popup = document.getElementById('monthPickerPopup');
+    var rect = inputEl.getBoundingClientRect();
+    popup.style.top = (window.scrollY + rect.bottom + 6) + 'px';
+    popup.style.left = (window.scrollX + rect.left) + 'px';
+    popup.classList.remove('hidden');
+  }
+
+  function closeMonthPicker(){
+    var popup = document.getElementById('monthPickerPopup');
+    if (popup) popup.classList.add('hidden');
+    monthPicker.targetInput = null;
+  }
+
+  function renderMonthPicker(){
+    document.getElementById('mpYearLabel').textContent = monthPicker.viewYear;
+    var input = monthPicker.targetInput;
+    var val = input ? (input.dataset.rawValue || input.value) : '';
+    var selMonth = (val && val.indexOf(monthPicker.viewYear + '-') === 0) ? parseInt(val.split('-')[1], 10) : null;
+    var grid = document.getElementById('mpGrid');
+    grid.innerHTML = '';
+    for (var m = 1; m <= 12; m++){
+      (function(mm){
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'mp-month-btn' + (mm === selMonth ? ' active' : '');
+        btn.textContent = mm + '월';
+        btn.addEventListener('click', function(e){
+          e.stopPropagation();
+          var mk = monthPicker.viewYear + '-' + (mm < 10 ? '0' + mm : mm);
+          if (input){
+            if (monthPicker.displayFormatter){
+              input.dataset.rawValue = mk;
+              input.value = monthPicker.displayFormatter(mk);
+            } else {
+              input.value = mk;
+            }
+            input.dispatchEvent(new Event('change', { bubbles: true }));
+          }
+          closeMonthPicker();
+        });
+        grid.appendChild(btn);
+      })(m);
+    }
+  }
+
+  function bindMonthPickerGlobal(){
+    var prevBtn = document.getElementById('mpPrevYear');
+    var nextBtn = document.getElementById('mpNextYear');
+    var popup = document.getElementById('monthPickerPopup');
+    if (prevBtn) prevBtn.addEventListener('click', function(e){ e.stopPropagation(); monthPicker.viewYear--; renderMonthPicker(); });
+    if (nextBtn) nextBtn.addEventListener('click', function(e){ e.stopPropagation(); monthPicker.viewYear++; renderMonthPicker(); });
+    if (popup) popup.addEventListener('click', function(e){ e.stopPropagation(); });
+    document.addEventListener('click', function(){ closeMonthPicker(); });
+    document.addEventListener('keydown', function(e){ if (e.key === 'Escape') closeMonthPicker(); });
+  }
+
+  // ---------- 공용 일자(day) 선택 팝업 (발매일처럼 일 단위가 필요한 입력란용) ----------
+  var datePicker = { targetInput: null, viewYear: null, viewMonth: null };
+
+  function attachDatePicker(inputEl){
+    if (!inputEl) return;
+    inputEl.readOnly = true;
+    inputEl.classList.add('month-picker-input');
+    inputEl.addEventListener('click', function(e){
+      e.stopPropagation();
+      openDatePicker(inputEl);
+    });
+  }
+
+  function openDatePicker(inputEl){
+    datePicker.targetInput = inputEl;
+    var val = inputEl.value;
+    var parts = val ? val.split('-') : [];
+    var now = new Date();
+    datePicker.viewYear = (parts.length === 3 && parseInt(parts[0],10)) ? parseInt(parts[0],10) : now.getFullYear();
+    datePicker.viewMonth = (parts.length === 3 && parseInt(parts[1],10)) ? parseInt(parts[1],10) : (now.getMonth()+1);
+    renderDatePicker();
+    var popup = document.getElementById('datePickerPopup');
+    var rect = inputEl.getBoundingClientRect();
+    popup.style.top = (window.scrollY + rect.bottom + 6) + 'px';
+    popup.style.left = (window.scrollX + rect.left) + 'px';
+    popup.classList.remove('hidden');
+  }
+
+  function closeDatePicker(){
+    var popup = document.getElementById('datePickerPopup');
+    if (popup) popup.classList.add('hidden');
+    datePicker.targetInput = null;
+  }
+
+  function renderDatePicker(){
+    document.getElementById('dpMonthLabel').textContent = datePicker.viewYear + '년 ' + datePicker.viewMonth + '월';
+    var input = datePicker.targetInput;
+    var val = input ? input.value : '';
+    var firstDay = new Date(datePicker.viewYear, datePicker.viewMonth-1, 1);
+    var startWeekday = firstDay.getDay();
+    var daysInMonth = new Date(datePicker.viewYear, datePicker.viewMonth, 0).getDate();
+    var grid = document.getElementById('dpGrid');
+    grid.innerHTML = '';
+    for (var i=0;i<startWeekday;i++){
+      grid.appendChild(document.createElement('span'));
+    }
+    for (var d=1; d<=daysInMonth; d++){
+      (function(dd){
+        var mm = datePicker.viewMonth;
+        var dateStr = datePicker.viewYear + '-' + (mm<10?'0'+mm:mm) + '-' + (dd<10?'0'+dd:dd);
+        var btn = document.createElement('button');
+        btn.type = 'button';
+        btn.className = 'dp-day-btn' + (dateStr === val ? ' active' : '');
+        btn.textContent = dd;
+        btn.addEventListener('click', function(e){
+          e.stopPropagation();
+          if (input){
+            input.value = dateStr;
+            input.dispatchEvent(new Event('change', { bubbles: true }));
+          }
+          closeDatePicker();
+        });
+        grid.appendChild(btn);
+      })(d);
+    }
+  }
+
+  function bindDatePickerGlobal(){
+    var prevBtn = document.getElementById('dpPrevMonth');
+    var nextBtn = document.getElementById('dpNextMonth');
+    var popup = document.getElementById('datePickerPopup');
+    if (prevBtn) prevBtn.addEventListener('click', function(e){
+      e.stopPropagation();
+      datePicker.viewMonth--;
+      if (datePicker.viewMonth < 1){ datePicker.viewMonth = 12; datePicker.viewYear--; }
+      renderDatePicker();
+    });
+    if (nextBtn) nextBtn.addEventListener('click', function(e){
+      e.stopPropagation();
+      datePicker.viewMonth++;
+      if (datePicker.viewMonth > 12){ datePicker.viewMonth = 1; datePicker.viewYear++; }
+      renderDatePicker();
+    });
+    if (popup) popup.addEventListener('click', function(e){ e.stopPropagation(); });
+    document.addEventListener('click', function(){ closeDatePicker(); });
+    document.addEventListener('keydown', function(e){ if (e.key === 'Escape') closeDatePicker(); });
+  }
+
+  bindMonthPickerGlobal();
+  bindDatePickerGlobal();
+  bindTabBar();
+  renderInvoiceTab();
+  renderBepTab();
+  renderScheduleTab();
+  renderRsTab();
+  loadData();
+})();
+</script>
+</body>
+</html>
